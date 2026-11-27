@@ -13,6 +13,16 @@ export interface ArticoloRassegna {
 
 export const articoli: ArticoloRassegna[] = [
   {
+    id: '8',
+    titolo: 'Un viaggio da sclero: Puglia-Verona a piedi per dire che la malattia non è una condanna',
+    descrizione: 'Michele Agostinetto, 48 anni, di Valdobbiadene, convive con la sclerosi multipla dal 2020: percorrerà oltre 2.000 km a piedi dalla Puglia a Verona in circa quattro mesi, in quindici tappe, partendo il 15 febbraio 2027 e arrivando in Piazza Bra.',
+    data: '2026-11-27',
+    fonte: 'TgVerona, Telenuovo',
+    immagine: '/images/cammin.jpg',
+    link: 'https://tgverona.telenuovo.it/attualita/2026/11/27/video-un-viaggio-da-sclero-puglia-verona-a-piedi-per-dire-che-la-malattia-non-e-una-condanna',
+    categoria: 'tv'
+  },
+  {
     id: '7',
     titolo: 'Intervista a TV2000 — Un Viaggio da Sclero',
     descrizione: 'Michele Agostinetto ospite a TV2000 per raccontare il progetto Un Viaggio da Sclero e il prossimo cammino di oltre 2.000 km attraverso l\'Italia nel 2027.',

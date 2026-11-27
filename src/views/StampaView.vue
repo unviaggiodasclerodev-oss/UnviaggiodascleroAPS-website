@@ -127,6 +127,7 @@ const comunicati = []
 
 // Rassegna stampa: copertura di terze parti, dati reali presi da /media
 const rassegna = [
+  { data: '2026-11-27', titolo: 'Un viaggio da sclero: Puglia-Verona a piedi per dire che la malattia non è una condanna', fonte: 'TgVerona, Telenuovo', link: 'https://tgverona.telenuovo.it/attualita/2026/11/27/video-un-viaggio-da-sclero-puglia-verona-a-piedi-per-dire-che-la-malattia-non-e-una-condanna' },
   { data: '2026-06-16', titolo: 'Intervista a TV2000 — Un Viaggio da Sclero', fonte: 'TV2000', link: 'https://youtu.be/Fcp2LP0N4TE?si=uG4nnJWdl670TV6M' },
   { data: '2026-05-02', titolo: 'Il Viaggio 2027 — Un Viaggio da Sclero APS', fonte: 'YouTube', link: 'https://www.youtube.com/watch?v=-WPNvso6chY' },
   { data: '2026-05-01', titolo: '2000 km a piedi con la sclerosi multipla: il Viaggio da Sclero riparte nel 2027', fonte: 'TrevisoToday', link: 'https://www.trevisotoday.it/blog/2000-km-piedi-sclerosi-multipla-2027.html' },
