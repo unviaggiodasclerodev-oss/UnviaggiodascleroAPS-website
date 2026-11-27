@@ -22,7 +22,7 @@ function toggleAudio() {
 </script>
 
 <template>
-  <section id="hero" class="relative h-screen min-h-[640px] flex items-end justify-center overflow-hidden film-grain">
+  <section id="hero" class="relative h-dvh min-h-[640px] flex items-end justify-center overflow-hidden film-grain">
     <!-- Video background — fills the frame and crops to fit on every screen size/ratio -->
     <div class="absolute inset-0 z-0 overflow-hidden">
       <video
