@@ -26,12 +26,14 @@ const { riapriBanner } = useCookieConsent()
               { label: 'Chi siamo', to: '/chi-siamo' },
               { label: 'Il Viaggio 2027', to: '/il-viaggio-2027' },
               { label: 'Associazione', to: '/associazione' },
-              { label: 'Patrocini & Partnership', to: '/patrocini' },
               { label: 'Media', to: '/media' },
               { label: 'Contatti', to: '/contatti' },
             ]" :key="link.label">
               <router-link :to="link.to" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">{{ link.label }}</router-link>
             </li>
+            <!-- Pagine statiche, fuori dalla SPA -->
+            <li><a href="/patrocini.html" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">Patrocini</a></li>
+            <li><a href="/sponsor.html" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">Sponsor</a></li>
           </ul>
         </div>
 
