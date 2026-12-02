@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    // Match the main site's explicit light/dark choice (localStorage 'theme',
+    // same key useDarkMode.ts uses) instead of the OS preference, and apply
+    // it before first paint to avoid a flash of the wrong theme.
+    if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark')
+  </script>
   <title>Sponsor — Un Viaggio da Sclero APS</title>
   <meta name="description" content="Gli sponsor indipendenti di Un Viaggio da Sclero APS." />
   <link rel="icon" type="image/png" href="/logo.png" />
@@ -21,16 +27,14 @@
       --card-bg: #ffffff;
       --card-line: #EDECEA;
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --tx: #F5F5F4;
-        --tx2: #C7C3C0;
-        --tx3: #9C9792;
-        --line: rgba(255,255,255,0.1);
-        --page-bg: #15130F;
-        --card-bg: #ffffff;
-        --card-line: rgba(255,255,255,0.08);
-      }
+    html.dark {
+      --tx: #F5F5F4;
+      --tx2: #A8A29E;
+      --tx3: #878787;
+      --line: rgba(255,255,255,0.1);
+      --page-bg: #0A0A0A;
+      --card-bg: #ffffff;
+      --card-line: rgba(255,255,255,0.08);
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; }
