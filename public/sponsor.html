@@ -121,8 +121,10 @@
       position: absolute;
       inset: 0;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 0.6rem;
       text-decoration: none;
       opacity: 0;
       visibility: hidden;
@@ -137,15 +139,20 @@
       6.67%, 26.66% { opacity: 1; visibility: visible; }
     }
     .showcase img {
-      height: 6.5rem;
+      height: calc(6.5rem * var(--scale, 1));
       max-width: 100%;
       width: auto;
       object-fit: contain;
     }
+    .showcase span {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--tx3);
+    }
 
     @media (max-width: 640px) {
       .showcase { height: 8rem; max-width: 20rem; margin-bottom: 2.75rem; }
-      .showcase img { height: 4.5rem; }
+      .showcase img { height: calc(4.5rem * var(--scale, 1)); }
     }
 
     .back-link {
@@ -202,13 +209,13 @@
     <h2 class="group-title">Sponsor indipendenti</h2>
 
     <div class="showcase">
-      <a href="https://www.eliocartotecnica.it/" target="_blank" rel="noopener" aria-label="Eliocartotecnica" style="animation-delay: 0.0s">
+      <a href="https://www.eliocartotecnica.it/" target="_blank" rel="noopener" aria-label="Eliocartotecnica" style="animation-delay: 0.0s;">
         <img src="/partner/eliocartotecnica.png" alt="Eliocartotecnica" />
       </a>
-      <a href="https://www.costaautomobili.it/" target="_blank" rel="noopener" aria-label="Costa Automobili" style="animation-delay: 3.0s">
+      <a href="https://www.costaautomobili.it/" target="_blank" rel="noopener" aria-label="Costa Automobili" style="animation-delay: 3.0s;">
         <img src="/partner/costa-automobili.png" alt="Costa Automobili" />
       </a>
-      <a href="https://www.taopatch.com" target="_blank" rel="noopener" aria-label="TaoPatch" style="animation-delay: 6.0s">
+      <a href="https://www.taopatch.com" target="_blank" rel="noopener" aria-label="TaoPatch" style="animation-delay: 6.0s;">
         <img src="/partner/taopatch.png" alt="TaoPatch" />
       </a>
     </div>

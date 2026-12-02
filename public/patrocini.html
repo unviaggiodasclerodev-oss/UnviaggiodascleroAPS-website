@@ -121,8 +121,10 @@
       position: absolute;
       inset: 0;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 0.6rem;
       text-decoration: none;
       opacity: 0;
       visibility: hidden;
@@ -137,15 +139,20 @@
       4.0%, 16.0% { opacity: 1; visibility: visible; }
     }
     .showcase img {
-      height: 6.5rem;
+      height: calc(6.5rem * var(--scale, 1));
       max-width: 100%;
       width: auto;
       object-fit: contain;
     }
+    .showcase span {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--tx3);
+    }
 
     @media (max-width: 640px) {
       .showcase { height: 8rem; max-width: 20rem; margin-bottom: 2.75rem; }
-      .showcase img { height: 4.5rem; }
+      .showcase img { height: calc(4.5rem * var(--scale, 1)); }
     }
 
     .back-link {
@@ -202,19 +209,20 @@
     <h2 class="group-title">Patrocini istituzionali</h2>
 
     <div class="showcase">
-      <a href="https://www.regione.veneto.it" target="_blank" rel="noopener" aria-label="Regione del Veneto" style="animation-delay: 0.0s">
+      <a href="https://www.regione.veneto.it" target="_blank" rel="noopener" aria-label="Regione del Veneto" style="animation-delay: 0.0s;">
         <img src="/patrocini/regione-veneto-colore.png" alt="Regione del Veneto" />
       </a>
-      <a href="https://comune.valdobbiadene.tv.it" target="_blank" rel="noopener" aria-label="Comune di Valdobbiadene" style="animation-delay: 3.0s">
+      <a href="https://comune.valdobbiadene.tv.it" target="_blank" rel="noopener" aria-label="Comune di Valdobbiadene" style="animation-delay: 3.0s;">
         <img src="/patrocini/Stemma-di-Valdobbiadene.webp" alt="Comune di Valdobbiadene" />
+        <span>Comune di Valdobbiadene</span>
       </a>
-      <a href="https://collineconeglianovaldobbiadene.it/" target="_blank" rel="noopener" aria-label="Colline del Prosecco di Conegliano e Valdobbiadene" style="animation-delay: 6.0s">
+      <a href="https://collineconeglianovaldobbiadene.it/" target="_blank" rel="noopener" aria-label="Colline del Prosecco di Conegliano e Valdobbiadene" style="animation-delay: 6.0s;">
         <img src="/patrocini/Associazione_color-positivo%20(7)%20(4).png" alt="Colline del Prosecco di Conegliano e Valdobbiadene" />
       </a>
-      <a href="https://www.aism.it" target="_blank" rel="noopener" aria-label="AISM — Associazione Italiana Sclerosi Multipla" style="animation-delay: 9.0s">
+      <a href="https://www.aism.it" target="_blank" rel="noopener" aria-label="AISM — Associazione Italiana Sclerosi Multipla" style="animation-delay: 9.0s; --scale: 1.45;">
         <img src="/patrocini/aism.png" alt="AISM — Associazione Italiana Sclerosi Multipla" />
       </a>
-      <a href="https://www.ministeroturismo.gov.it" target="_blank" rel="noopener" aria-label="Ministero del Turismo" style="animation-delay: 12.0s">
+      <a href="https://www.ministeroturismo.gov.it" target="_blank" rel="noopener" aria-label="Ministero del Turismo" style="animation-delay: 12.0s;">
         <img src="/patrocini/ministero-turismo.png" alt="Ministero del Turismo" />
       </a>
     </div>

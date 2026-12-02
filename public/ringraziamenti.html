@@ -121,8 +121,10 @@
       position: absolute;
       inset: 0;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 0.6rem;
       text-decoration: none;
       opacity: 0;
       visibility: hidden;
@@ -137,15 +139,20 @@
       5.0%, 20.0% { opacity: 1; visibility: visible; }
     }
     .showcase img {
-      height: 6.5rem;
+      height: calc(6.5rem * var(--scale, 1));
       max-width: 100%;
       width: auto;
       object-fit: contain;
     }
+    .showcase span {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--tx3);
+    }
 
     @media (max-width: 640px) {
       .showcase { height: 8rem; max-width: 20rem; margin-bottom: 2.75rem; }
-      .showcase img { height: 4.5rem; }
+      .showcase img { height: calc(4.5rem * var(--scale, 1)); }
     }
 
     .back-link {
@@ -202,16 +209,16 @@
     <h2 class="group-title">Un grazie di cuore a</h2>
 
     <div class="showcase">
-      <a href="https://www.siav.it/" target="_blank" rel="noopener" aria-label="SIAV" style="animation-delay: 0.0s">
+      <a href="https://www.siav.it/" target="_blank" rel="noopener" aria-label="SIAV" style="animation-delay: 0.0s;">
         <img src="/ringraziamenti/siav.png" alt="SIAV" />
       </a>
-      <a href="https://www.osteriascaldaferro.it/" target="_blank" rel="noopener" aria-label="Osteria Scaldaferro" style="animation-delay: 3.0s">
+      <a href="https://www.osteriascaldaferro.it/" target="_blank" rel="noopener" aria-label="Osteria Scaldaferro" style="animation-delay: 3.0s;">
         <img src="/ringraziamenti/osteria-scaldaferro.png" alt="Osteria Scaldaferro" />
       </a>
-      <a href="https://www.bancadellamarca.it/" target="_blank" rel="noopener" aria-label="Banca della Marca" style="animation-delay: 6.0s">
+      <a href="https://www.bancadellamarca.it/" target="_blank" rel="noopener" aria-label="Banca della Marca" style="animation-delay: 6.0s;">
         <img src="/ringraziamenti/banca-della-marca.png" alt="Banca della Marca" />
       </a>
-      <a href="https://www.csainveneto.it/" target="_blank" rel="noopener" aria-label="CSAIn Veneto" style="animation-delay: 9.0s">
+      <a href="https://www.csainveneto.it/" target="_blank" rel="noopener" aria-label="CSAIn Veneto" style="animation-delay: 9.0s;">
         <img src="/ringraziamenti/csain.png" alt="CSAIn Veneto" />
       </a>
     </div>
