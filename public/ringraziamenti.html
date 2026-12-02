@@ -43,14 +43,19 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       background: var(--page-bg);
     }
-    header .brand { display: flex; align-items: center; text-decoration: none; }
+    header .brand { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
     header .brand img { height: 6rem; width: auto; object-fit: contain; }
 
-    .subnav { display: flex; gap: 0.4rem; }
+    /* Never wraps to a second row (that alone nearly doubled the header's
+       height on narrow phones) — shrinks and scrolls horizontally instead. */
+    .subnav { display: flex; gap: 0.4rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .subnav::-webkit-scrollbar { display: none; }
     .subnav a {
+      flex-shrink: 0;
+      white-space: nowrap;
       font-size: 0.8rem;
       font-weight: 600;
       padding: 0.45rem 0.9rem;
@@ -113,6 +118,7 @@
        so exactly one is in its "visible" window at any moment. */
     .showcase {
       position: relative;
+      width: 100%;
       height: 11rem;
       max-width: 28rem;
       margin: 0 auto 3.5rem;
@@ -127,16 +133,25 @@
       gap: 0.6rem;
       text-decoration: none;
       opacity: 0;
-      visibility: hidden;
+      pointer-events: none;
       animation-name: showcase-fade;
       animation-duration: 12.0s;
       animation-timing-function: ease-in-out;
       animation-iteration-count: infinite;
       animation-fill-mode: both;
     }
+    /* opacity interpolates smoothly across every stop below; pointer-events
+       is a discrete property (flips once, at the midpoint of the interval
+       it's defined over) so give it its own tight interval right at the
+       peak — that's harmless, unlike doing the same trick with opacity or
+       visibility, which would make the fade itself pop instead of smoothly
+       blend (that was a real bug here: an earlier version animated
+       visibility alongside opacity in the same stops, so every item stayed
+       hidden through the first half of its own fade-in and vanished before
+       its fade-out visually finished). */
     @keyframes showcase-fade {
-      0%, 25.0%, 100% { opacity: 0; visibility: hidden; }
-      5.0%, 20.0% { opacity: 1; visibility: visible; }
+      0%, 25.0%, 100% { opacity: 0; pointer-events: none; }
+      5.0%, 20.0% { opacity: 1; pointer-events: auto; }
     }
     .showcase img {
       height: calc(6.5rem * var(--scale, 1));
@@ -151,8 +166,24 @@
     }
 
     @media (max-width: 640px) {
-      .showcase { height: 8rem; max-width: 20rem; margin-bottom: 2.75rem; }
+      header { padding: 0.75rem 1.1rem; }
+      /* Tightened so the whole hero+showcase block fits one mobile screen
+         without scrolling, then centered in whatever space is left between
+         header and footer. */
+      main {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 1.5rem 1.25rem 2.5rem;
+      }
+      .accent-bar { margin-bottom: 1rem; }
+      .eyebrow { margin-bottom: 0.6rem; }
+      h1 { margin-bottom: 0.65rem; }
+      .intro { margin-bottom: 1.5rem; }
+      .group-title { margin-bottom: 1.25rem; }
+      .showcase { height: 8rem; max-width: 20rem; margin-bottom: 1.75rem; }
       .showcase img { height: calc(4.5rem * var(--scale, 1)); }
+      .back-link-wrap { margin-top: 0; }
     }
 
     .back-link {
@@ -181,12 +212,6 @@
       font-size: 0.75rem;
     }
     footer a { color: rgba(255,255,255,0.7); }
-
-    @media (max-width: 480px) {
-      .logos { grid-template-columns: repeat(2, 1fr); gap: 0.85rem; }
-      .logos a { padding: 1.1rem 0.75rem; min-height: 108px; }
-      .logos img { height: 2.6rem; }
-    }
   </style>
 </head>
 <body>
