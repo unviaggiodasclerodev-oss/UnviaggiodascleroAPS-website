@@ -34,6 +34,7 @@ const { riapriBanner } = useCookieConsent()
             <!-- Pagine statiche, fuori dalla SPA -->
             <li><a href="/patrocini.html" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">Patrocini</a></li>
             <li><a href="/sponsor.html" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">Sponsor</a></li>
+            <li><a href="/ringraziamenti.html" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">Ringraziamenti</a></li>
           </ul>
         </div>
 
