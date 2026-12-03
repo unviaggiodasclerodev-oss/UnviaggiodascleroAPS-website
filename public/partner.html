@@ -37,7 +37,8 @@
     a { color: inherit; }
 
     header {
-      padding: 0.75rem 1.5rem;
+      flex-shrink: 0;
+      padding: 0.75rem clamp(1.25rem, 5vw, 5rem);
       border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;
@@ -47,7 +48,7 @@
       background: var(--page-bg);
     }
     header .brand { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
-    header .brand img { height: 3.5rem; width: auto; object-fit: contain; }
+    header .brand img { height: 4rem; width: auto; object-fit: contain; }
 
     /* Never wraps to a second row (that alone nearly doubled the header's
        height on narrow phones) — shrinks and scrolls horizontally instead. */
@@ -215,8 +216,8 @@
     footer a { color: rgba(255,255,255,0.7); }
 
     /* Riga bianca fissa dei patrocini (come sul sito principale) */
-    .patrocini-strip { position: sticky; top: 0; z-index: 20; height: 3.5rem; background: #fff; border-bottom: 1px solid var(--line); }
-    .patrocini-strip-inner { height: 100%; max-width: 90rem; margin: 0 auto; padding: 0 1.5rem; display: flex; align-items: center; justify-content: safe center; gap: 1.75rem; overflow-x: auto; scrollbar-width: none; }
+    .patrocini-strip { flex-shrink: 0; position: sticky; top: 0; z-index: 20; height: 3.5rem; background: #fff; border-bottom: 1px solid var(--line); }
+    .patrocini-strip-inner { height: 100%; max-width: 90rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 5rem); display: flex; align-items: center; justify-content: safe center; gap: 1.75rem; overflow-x: auto; scrollbar-width: none; }
     .patrocini-strip-inner::-webkit-scrollbar { display: none; }
     .patrocini-strip-label { flex-shrink: 0; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tx3); white-space: nowrap; }
     .patrocini-strip a { flex-shrink: 0; display: flex; align-items: center; height: 100%; }
