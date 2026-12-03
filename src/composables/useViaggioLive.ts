@@ -51,6 +51,33 @@ export interface Posizione {
   meteo?: { temperatura?: number; codice?: number; vento?: number; giorno?: boolean } | null
 }
 
+/** Una giornata del diario (calcolata dal database: funzione viaggio_diario) */
+export interface Giornata {
+  giorno: string // YYYY-MM-DD, ora italiana
+  tipo: 'allenamento' | 'cammino' | 'dopo'
+  km: number
+  minuti_movimento: number
+  inizio: string | null
+  fine: string | null
+  dislivello_su: number
+  dislivello_giu: number
+  quota_min: number | null
+  quota_max: number | null
+  comuni: string[]
+  regioni: string[]
+  temp_min: number | null
+  temp_max: number | null
+  pioggia_mm: number | null
+  meteo_codice: number | null
+}
+
+/** Punti GPS di un giorno (rispetta ritardo e zona privata per il pubblico) */
+export async function tracciaGiorno(giorno: string): Promise<[number, number][]> {
+  const { data, error } = await supabase.rpc('viaggio_traccia_giorno', { p_giorno: giorno })
+  if (error || !data) return []
+  return (data as { lat: number; lng: number }[]).map(r => [r.lng, r.lat])
+}
+
 export const PARTENZA = new Date('2027-02-15T08:00:00+01:00')
 export const ARRIVO = new Date('2027-05-30T18:00:00+02:00')
 const POLL_MS = 60_000
@@ -136,6 +163,7 @@ export function useViaggioLive(demo: Ref<boolean>) {
   /** Traccia GPS reale delle ultime 24 ore (già con il ritardo pubblico applicato dal database) */
   const traccia = ref<[number, number][]>([])
   const media = ref<ViaggioMedia[]>([])
+  const diario = ref<Giornata[]>([])
   const adesso = ref(new Date())
   const demoData = ref(new Date(PARTENZA))
   const erroreRete = ref(false)
@@ -197,6 +225,13 @@ export function useViaggioLive(demo: Ref<boolean>) {
     }
   }
 
+  async function caricaDiario() {
+    if (demo.value) return
+    // Se la funzione non esiste ancora (SQL non eseguito) il diario resta semplicemente vuoto
+    const { data, error } = await supabase.rpc('viaggio_diario')
+    if (!error && data) diario.value = (data as Giornata[]).map(g => ({ ...g, km: Number(g.km), comuni: g.comuni ?? [], regioni: g.regioni ?? [] }))
+  }
+
   async function caricaMedia() {
     const { data, error } = await supabase
       .from('viaggio_media')
@@ -228,12 +263,14 @@ export function useViaggioLive(demo: Ref<boolean>) {
 
   onMounted(async () => {
     percorso.value = await caricaPercorso()
-    await Promise.all([aggiornaPosizione(), caricaMedia()])
+    await Promise.all([aggiornaPosizione(), caricaMedia(), caricaDiario()])
     if (demo.value) avviaDemo()
+    let giri = 0
     timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return
       adesso.value = new Date()
       aggiornaPosizione()
+      if (++giri % 5 === 0) caricaDiario() // il diario cambia lentamente: ogni 5 minuti
     }, POLL_MS)
     document.addEventListener('visibilitychange', onVisibility)
   })
@@ -246,5 +283,5 @@ export function useViaggioLive(demo: Ref<boolean>) {
   /** In demo la traccia reale non c'è: si usa solo la linea del percorso */
   const tracciaVisibile = computed(() => (demo.value ? [] : traccia.value))
 
-  return { percorso, posizione, posizioneGps, traccia: tracciaVisibile, media, fase, avanzamento, dataRiferimento, erroreRete }
+  return { percorso, posizione, posizioneGps, traccia: tracciaVisibile, media, diario, fase, avanzamento, dataRiferimento, erroreRete }
 }

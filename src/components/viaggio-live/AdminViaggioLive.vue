@@ -42,6 +42,41 @@ async function salvaConfig() {
   if (error) alert('Errore nel salvataggio: ' + error.message)
 }
 
+// ── Zona privata (es. casa): lì le posizioni non sono visibili al pubblico ────
+const zona = ref<{ lat: number | null; lng: number | null; raggio_m: number } | null>(null)
+const raggioZona = ref(500)
+const zonaDisponibile = ref(true)
+const salvandoZona = ref(false)
+async function caricaZona() {
+  const { data, error } = await supabase.rpc('viaggio_zona_privata')
+  if (error) { zonaDisponibile.value = false; return }
+  const z = (data as { lat: number | null; lng: number | null; raggio_m: number }[] | null)?.[0] ?? null
+  zona.value = z
+  if (z?.raggio_m) raggioZona.value = z.raggio_m
+}
+async function impostaZona(lat: number | null, lng: number | null) {
+  salvandoZona.value = true
+  const { error } = await supabase.rpc('viaggio_imposta_zona_privata', { p_lat: lat, p_lng: lng, p_raggio_m: raggioZona.value })
+  salvandoZona.value = false
+  if (error) { alert('Errore: ' + error.message); return }
+  await caricaZona()
+}
+function zonaDaPosizioneAttuale() {
+  if (!ultimaPosizione.value) return
+  if (!confirm(`Nascondere al pubblico le posizioni entro ${raggioZona.value} m dall'ultima posizione di Michele (${tempoFa(ultimaPosizione.value.registrata_at)})?`)) return
+  impostaZona(ultimaPosizione.value.lat, ultimaPosizione.value.lng)
+}
+function rimuoviZona() {
+  if (confirm('Togliere la zona privata? Tutte le posizioni torneranno visibili al pubblico.')) impostaZona(null, null)
+}
+function zonaDaQuestoDispositivo() {
+  navigator.geolocation.getCurrentPosition(
+    p => { if (confirm(`Nascondere al pubblico le posizioni entro ${raggioZona.value} m da dove sei adesso?`)) impostaZona(p.coords.latitude, p.coords.longitude) },
+    () => alert('Posizione del dispositivo non disponibile.'),
+    { enableHighAccuracy: true, timeout: 15000 },
+  )
+}
+
 // ── Caricamento ──────────────────────────────────────────────────────────────
 type Modo = 'file' | 'youtube'
 type Dove = 'tappa' | 'giorno'
@@ -229,7 +264,7 @@ async function copia(t: string) { await navigator.clipboard.writeText(t) }
 
 onMounted(async () => {
   percorso.value = await caricaPercorso()
-  await Promise.all([caricaConfig(), caricaLista()])
+  await Promise.all([caricaConfig(), caricaLista(), caricaZona()])
 })
 </script>
 
@@ -344,6 +379,37 @@ onMounted(async () => {
       </div>
       <button type="button" class="btn" :disabled="salvandoConfig" @click="salvaConfig">{{ salvandoConfig ? 'Salvo…' : 'Salva' }}</button>
 
+      <div class="zona">
+        <h3 class="font-semibold tx text-sm">Zona privata (casa)</h3>
+        <p v-if="!zonaDisponibile" class="hint">
+          Non ancora attiva: esegui <code>supabase/migrations/20261206_viaggio_diario.sql</code> nel SQL Editor di Supabase.
+        </p>
+        <template v-else>
+          <p class="hint">
+            Gli allenamenti partono spesso da casa: entro questo raggio le posizioni non sono mai visibili al pubblico
+            (né il puntino, né le tracce del diario). Le statistiche del giorno le contano comunque.
+          </p>
+          <p class="text-sm">
+            Stato:
+            <strong v-if="zona?.lat != null" class="text-green-700 dark:text-green-400">attiva · raggio {{ zona.raggio_m }} m</strong>
+            <strong v-else class="text-amber-700 dark:text-amber-400">non impostata, ogni posizione è pubblica</strong>
+          </p>
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="field">
+              <label class="lbl">Raggio (metri)</label>
+              <input v-model.number="raggioZona" type="number" min="100" max="5000" step="100" class="inp w-32" />
+            </div>
+            <button type="button" class="btn" :disabled="salvandoZona || !ultimaPosizione" @click="zonaDaPosizioneAttuale">
+              Usa l'ultima posizione di Michele
+            </button>
+            <button type="button" class="mini" :disabled="salvandoZona" @click="zonaDaQuestoDispositivo">Usa dove sono io adesso</button>
+            <button v-if="zona?.lat != null" type="button" class="mini" :disabled="salvandoZona" @click="impostaZona(zona!.lat, zona!.lng)">Aggiorna solo il raggio</button>
+            <button v-if="zona?.lat != null" type="button" class="mini" :disabled="salvandoZona"
+              @click="rimuoviZona">Rimuovi</button>
+          </div>
+        </template>
+      </div>
+
       <details class="mt-4 text-sm tx2">
         <summary class="cursor-pointer font-semibold">Indirizzo a cui l'app (LocaToWeb) deve inviare la posizione</summary>
         <div class="mt-2 space-y-2">
@@ -367,6 +433,7 @@ onMounted(async () => {
   background: transparent; color: var(--c-tx); font-size: 0.9rem;
 }
 .hint { font-size: 0.75rem; color: var(--c-tx3); }
+.zona { display: grid; gap: 0.6rem; padding-top: 1rem; border-top: 1px solid var(--c-line); }
 .seg { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .seg button {
   font-size: 0.8rem; font-weight: 600; padding: 0.45rem 0.9rem; border-radius: 999px;

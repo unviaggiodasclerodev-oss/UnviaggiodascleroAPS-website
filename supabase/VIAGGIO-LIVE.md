@@ -38,7 +38,15 @@ Gestione contenuti: **/admin → Viaggio Live**.
      (TOKEN: `select token from public.viaggio_live_segreti;`)
    - Identificazione: utente e dispositivo qualsiasi (es. `michele` / `iphone`)
    - Monitoraggio: modalità **Move** durante il cammino (un punto ogni pochi minuti).
-6. **Sicurezza account admin** — chiunque sia autenticato è admin: in
+6. **Diario e zona privata** — esegui `supabase/migrations/20261206_viaggio_diario.sql`
+   e ripubblica `bright-api` (salva anche minima/massima/pioggia del giorno).
+   - Diario: una scheda per giorno (ora italiana) con km a piedi, tempo in movimento,
+     salita/discesa, quota massima, comuni attraversati, meteo ed escursione termica.
+     Prima del 15/02/2027 i giorni sono **allenamenti**, poi **cammino**. Tratti oltre
+     12 km/h (auto, treno) e il rumore del GPS da fermo non vengono contati.
+   - Zona privata: in /admin → Viaggio Live → "Zona privata (casa)". Entro il raggio
+     le posizioni non sono visibili al pubblico; il centro non è leggibile dal browser.
+7. **Sicurezza account admin** — chiunque sia autenticato è admin: in
    Supabase → Authentication → Providers verificare che le nuove registrazioni
    (sign-up) siano disattivate.
 

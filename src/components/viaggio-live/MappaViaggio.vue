@@ -283,7 +283,17 @@ function vaiA(lng: number, lat: number, zoom = 11) {
   vistaScelta = true
   map?.flyTo({ center: [lng, lat], zoom, duration: 1200 })
 }
-defineExpose({ vaiA, inquadraTutto, seguiMichele })
+/** Inquadra un insieme di punti (es. la traccia di un giorno del diario) */
+function inquadraPunti(coords: [number, number][]) {
+  if (!map || !coords.length) return
+  vistaScelta = true
+  seguendo.value = false
+  const b = new maplibregl.LngLatBounds(coords[0], coords[0])
+  for (const c of coords) b.extend(c)
+  const mobile = el.value!.clientWidth < 640
+  map.fitBounds(b, { padding: mobile ? { top: 90, bottom: 80, left: 30, right: 60 } : 80, maxZoom: 15, duration: 900 })
+}
+defineExpose({ vaiA, inquadraTutto, seguiMichele, inquadraPunti })
 
 let smontato = false
 onMounted(async () => {

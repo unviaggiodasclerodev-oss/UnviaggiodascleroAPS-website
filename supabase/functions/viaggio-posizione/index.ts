@@ -111,13 +111,21 @@ async function dettagli(lat: number, lng: number, prev: Precedente): Promise<Det
     }
   }
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m,is_day&timezone=auto`, {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_min,temperature_2m_max,precipitation_sum&forecast_days=1&timezone=auto`, {
       signal: AbortSignal.timeout(6000),
     })
     if (r.ok) {
-      const m = (await r.json()) as { elevation?: number; current?: { temperature_2m?: number; weather_code?: number; wind_speed_10m?: number; is_day?: number } }
+      const m = (await r.json()) as {
+        elevation?: number
+        current?: { temperature_2m?: number; weather_code?: number; wind_speed_10m?: number; is_day?: number }
+        daily?: { temperature_2m_min?: number[]; temperature_2m_max?: number[]; precipitation_sum?: number[] }
+      }
       if (typeof m.elevation === 'number') out.altitudine = m.elevation
-      if (m.current) out.meteo = { temperatura: m.current.temperature_2m, codice: m.current.weather_code, vento: m.current.wind_speed_10m, giorno: m.current.is_day === 1 }
+      // min/max/pioggia della giornata: servono al diario (escursione termica)
+      if (m.current) out.meteo = {
+        temperatura: m.current.temperature_2m, codice: m.current.weather_code, vento: m.current.wind_speed_10m, giorno: m.current.is_day === 1,
+        min: m.daily?.temperature_2m_min?.[0], max: m.daily?.temperature_2m_max?.[0], pioggia: m.daily?.precipitation_sum?.[0],
+      }
     }
   } catch { if (vicino) out.meteo = prev?.meteo }
   return out

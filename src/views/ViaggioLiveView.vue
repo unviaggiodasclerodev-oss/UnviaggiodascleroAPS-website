@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDarkMode } from '../composables/useDarkMode.js'
-import { useViaggioLive, PARTENZA, youtubeId, type ViaggioMedia } from '../composables/useViaggioLive'
+import { useViaggioLive, PARTENZA, youtubeId, tracciaGiorno, type ViaggioMedia, type Giornata } from '../composables/useViaggioLive'
 import MappaViaggio from '../components/viaggio-live/MappaViaggio.vue'
 import MediaLightbox from '../components/viaggio-live/MediaLightbox.vue'
 
@@ -10,7 +10,7 @@ const route = useRoute()
 const { isDark } = useDarkMode()
 // ?demo → il viaggio intero scorre in ~45 s, per vedere la pagina prima della partenza
 const demo = computed(() => 'demo' in route.query)
-const { percorso, posizione, posizioneGps, traccia, media, fase, avanzamento, dataRiferimento } = useViaggioLive(demo)
+const { percorso, posizione, posizioneGps, traccia, media, diario, fase, avanzamento, dataRiferimento } = useViaggioLive(demo)
 
 const mappa = ref<InstanceType<typeof MappaViaggio> | null>(null)
 const lightbox = ref<{ items: ViaggioMedia[]; start: number } | null>(null)
@@ -106,6 +106,67 @@ function thumb(m: ViaggioMedia) {
 function nomeTappa(id: number | null) {
   return percorso.value?.tappe.find(t => t.id === id)?.nome ?? ''
 }
+// ── Diario giornaliero (allenamenti e cammino) ──────────────────────────────
+const giornoScelto = ref<{ g: Giornata; coords: [number, number][] } | null>(null)
+/** Sulla mappa: la traccia del giorno scelto nel diario, altrimenti quella live delle ultime 24 h */
+const tracciaMappa = computed(() => giornoScelto.value?.coords ?? traccia.value)
+const caricandoGiorno = ref<string | null>(null)
+async function mostraGiorno(g: Giornata) {
+  caricandoGiorno.value = g.giorno
+  const coords = await tracciaGiorno(g.giorno)
+  caricandoGiorno.value = null
+  if (!coords.length) return
+  giornoScelto.value = { g, coords }
+  document.getElementById('mappa-live')?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  mappa.value?.inquadraPunti(coords)
+}
+function tornaAlLive() {
+  giornoScelto.value = null
+  mappa.value?.inquadraTutto()
+}
+
+const giornateCammino = computed(() => diario.value.filter(g => g.tipo !== 'allenamento'))
+const giornateAllenamento = computed(() => diario.value.filter(g => g.tipo === 'allenamento'))
+const tabScelta = ref<'cammino' | 'allenamento' | null>(null)
+const tabDiario = computed(() => tabScelta.value ?? (giornateCammino.value.length ? 'cammino' : 'allenamento'))
+const giornateVisibili = computed(() => (tabDiario.value === 'cammino' ? giornateCammino.value : giornateAllenamento.value))
+function totali(lista: Giornata[]) {
+  const comuni = new Set(lista.flatMap(g => g.comuni))
+  return {
+    giorni: lista.length,
+    km: lista.reduce((a, g) => a + g.km, 0),
+    su: lista.reduce((a, g) => a + g.dislivello_su, 0),
+    comuni: comuni.size,
+  }
+}
+const totaliVisibili = computed(() => totali(giornateVisibili.value))
+const totaliAllenamento = computed(() => totali(giornateAllenamento.value))
+/** Prima della partenza, se il GPS è fresco Michele si sta allenando */
+const allenamentoInCorso = computed(() => {
+  void dataRiferimento.value
+  const p = posizioneGps.value
+  return fase.value === 'prima' && !demo.value && !!p && Date.now() - new Date(p.registrata_at).getTime() < 20 * 60_000
+})
+
+const fmtKm = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: n < 100 ? 1 : 0 })
+const fmtN = (n: number) => Math.round(n).toLocaleString('it-IT')
+function durata(min: number) {
+  if (!min) return ''
+  const h = Math.floor(min / 60), m = min % 60
+  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`
+}
+function dataLunga(d: string) {
+  return new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+function titoloGiornata(g: Giornata) {
+  if (g.tipo === 'allenamento') return 'Allenamento'
+  const n = Math.round((new Date(g.giorno + 'T12:00:00').getTime() - new Date('2027-02-15T12:00:00').getTime()) / 86_400_000) + 1
+  return g.tipo === 'cammino' ? `Giorno ${n}` : 'Dopo l\'arrivo'
+}
+function mediaDelGiorno(g: Giornata) {
+  return media.value.filter(m => m.giorno === g.giorno)
+}
+
 function vaiATappa(lng: number, lat: number) {
   mappa.value?.vaiA(lng, lat, 10)
   document.getElementById('mappa-live')?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -118,9 +179,16 @@ function vaiATappa(lng: number, lat: number) {
     <section id="mappa-live" class="mappa-section">
       <MappaViaggio ref="mappa"
         :percorso="percorso" :posizione="posizione" :media="media" :dark="isDark"
-        :traccia="traccia" :etichetta="etichettaMichele"
+        :traccia="tracciaMappa" :etichetta="etichettaMichele"
         :indice-fatto="fase === 'prima' ? 0 : (avanzamento?.index ?? 0)"
         @apri-media="(items, start) => (lightbox = { items, start })" />
+
+      <div v-if="giornoScelto" class="giorno-mappa">
+        <span>
+          <strong>{{ titoloGiornata(giornoScelto.g) }}</strong> · {{ formatData(giornoScelto.g.giorno) }} · {{ fmtKm(giornoScelto.g.km) }} km
+        </span>
+        <button type="button" @click="tornaAlLive">✕ Torna al live</button>
+      </div>
 
       <div class="badge-live" :class="fase">
         <span class="dot"></span>
@@ -142,10 +210,19 @@ function vaiATappa(lng: number, lat: number) {
               Dal 15 febbraio al 30 maggio 2027 potrai seguire Michele in diretta, passo dopo passo,
               da Santa Maria di Leuca a Verona.
             </p>
-            <div v-if="posizioneGps && !demo" class="stato-righe mt-3">
-              <p>
-                <span class="tx3">Segnale GPS attivo</span>
-                <strong>aggiornato {{ tempoFa(posizioneGps.registrata_at) }}</strong>
+            <div v-if="(posizioneGps || totaliAllenamento.giorni) && !demo" class="stato-righe mt-3">
+              <p v-if="allenamentoInCorso">
+                <span class="live-dot"></span>
+                <strong>Michele si sta allenando</strong>
+                <span class="tx3">· aggiornato {{ tempoFa(posizioneGps!.registrata_at) }}</span>
+              </p>
+              <p v-else-if="posizioneGps">
+                <span class="tx3">Ultimo allenamento tracciato</span>
+                <strong>{{ tempoFa(posizioneGps.registrata_at) }}</strong>
+              </p>
+              <p v-if="totaliAllenamento.giorni">
+                <span class="tx3">In preparazione:</span>
+                <strong>{{ totaliAllenamento.giorni }} {{ totaliAllenamento.giorni === 1 ? 'uscita' : 'uscite' }} · {{ fmtKm(totaliAllenamento.km) }} km · {{ fmtN(totaliAllenamento.su) }} m di salita</strong>
               </p>
             </div>
           </template>
@@ -186,6 +263,61 @@ function vaiATappa(lng: number, lat: number) {
       </div>
     </section>
 
+    <!-- ── Diario giornaliero ─────────────────────────────────────────── -->
+    <section v-if="diario.length && !demo" id="diario" class="section-light pb-10 md:pb-16">
+      <div class="section-pad">
+        <span class="accent-bar"></span>
+        <h2 class="text-3xl md:text-4xl font-bold tx mb-4">Diario</h2>
+
+        <div v-if="giornateCammino.length && giornateAllenamento.length" class="tabs-diario" role="tablist">
+          <button type="button" role="tab" :aria-selected="tabDiario === 'cammino'" :class="tabDiario === 'cammino' && 'attiva'" @click="tabScelta = 'cammino'">Il cammino</button>
+          <button type="button" role="tab" :aria-selected="tabDiario === 'allenamento'" :class="tabDiario === 'allenamento' && 'attiva'" @click="tabScelta = 'allenamento'">Allenamenti</button>
+        </div>
+        <p v-else class="eyebrow mb-3">{{ tabDiario === 'cammino' ? 'Il cammino' : 'Gli allenamenti verso la partenza' }}</p>
+
+        <p class="totali">
+          <span><strong>{{ totaliVisibili.giorni }}</strong> {{ tabDiario === 'cammino' ? (totaliVisibili.giorni === 1 ? 'giorno' : 'giorni') : (totaliVisibili.giorni === 1 ? 'uscita' : 'uscite') }}</span>
+          <span><strong>{{ fmtKm(totaliVisibili.km) }}</strong> km</span>
+          <span><strong>{{ fmtN(totaliVisibili.su) }}</strong> m di salita</span>
+          <span v-if="totaliVisibili.comuni"><strong>{{ totaliVisibili.comuni }}</strong> {{ totaliVisibili.comuni === 1 ? 'comune' : 'comuni' }}</span>
+        </p>
+
+        <div class="giornate">
+          <article v-for="g in giornateVisibili" :key="g.giorno" :class="['giornata', giornoScelto?.g.giorno === g.giorno && 'scelta']">
+            <header>
+              <span class="tipo">{{ titoloGiornata(g) }}</span>
+              <time :datetime="g.giorno">{{ dataLunga(g.giorno) }}</time>
+            </header>
+            <p class="km"><strong>{{ fmtKm(g.km) }}</strong> km<span v-if="g.minuti_movimento" class="tx3"> · {{ durata(g.minuti_movimento) }} in cammino</span></p>
+            <ul class="numeri">
+              <li><span aria-hidden="true">↗</span> {{ fmtN(g.dislivello_su) }} m <small>salita</small></li>
+              <li><span aria-hidden="true">↘</span> {{ fmtN(g.dislivello_giu) }} m <small>discesa</small></li>
+              <li v-if="g.quota_max != null"><span aria-hidden="true">⛰</span> {{ fmtN(g.quota_max) }} m <small>quota max</small></li>
+              <li v-if="g.temp_min != null && g.temp_max != null">
+                <span aria-hidden="true">{{ meteoTesto(g.meteo_codice ?? undefined)?.[1] ?? '🌡️' }}</span>
+                {{ Math.round(g.temp_min) }}° / {{ Math.round(g.temp_max) }}°
+                <small>escursione {{ Math.round(g.temp_max - g.temp_min) }}°</small>
+              </li>
+              <li v-if="g.pioggia_mm"><span aria-hidden="true">💧</span> {{ fmtKm(g.pioggia_mm) }} mm <small>pioggia</small></li>
+            </ul>
+            <p v-if="g.comuni.length" class="comuni">
+              <span class="tx3">{{ g.comuni.length }} {{ g.comuni.length === 1 ? 'comune' : 'comuni' }}:</span>
+              {{ g.comuni.join(', ') }}<template v-if="g.regioni.length > 1"> <span class="tx3">({{ g.regioni.join(' → ') }})</span></template>
+            </p>
+            <footer>
+              <button type="button" class="azione-giornata" @click="mostraGiorno(g)" :disabled="caricandoGiorno === g.giorno">
+                {{ caricandoGiorno === g.giorno ? 'Carico…' : 'Vedi sulla mappa' }}
+              </button>
+              <button v-if="mediaDelGiorno(g).length" type="button" class="azione-giornata secondaria"
+                @click="lightbox = { items: mediaDelGiorno(g), start: 0 }">
+                {{ mediaDelGiorno(g).length }} foto/video
+              </button>
+            </footer>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- ── Tappe ─────────────────────────────────────────────────────── -->
     <section v-if="percorso" class="section-light pb-10 md:pb-16">
       <div class="section-pad">
@@ -204,11 +336,11 @@ function vaiATappa(lng: number, lat: number) {
       </ol>
     </section>
 
-    <!-- ── Diario (foto e video) ─────────────────────────────────────── -->
+    <!-- ── Foto e video ───────────────────────────────────────────────── -->
     <section v-if="media.length" class="section-light pb-16 md:pb-24">
       <div class="section-pad">
         <span class="accent-bar"></span>
-        <h2 class="text-3xl md:text-4xl font-bold tx mb-6">Diario di viaggio</h2>
+        <h2 class="text-3xl md:text-4xl font-bold tx mb-6">Foto e video</h2>
         <div class="diario">
           <button v-for="(m, idx) in media" :key="m.id" type="button" class="diario-item"
             @click="lightbox = { items: media, start: idx }">
@@ -265,6 +397,57 @@ function vaiATappa(lng: number, lat: number) {
 .stato-righe { display: grid; gap: 0.5rem; font-size: 0.92rem; }
 .stato-righe p { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; color: var(--c-tx); }
 .stato-righe .tx3 { color: var(--c-tx3); }
+.live-dot {
+  width: 0.55rem; height: 0.55rem; border-radius: 999px; background: #F05022; align-self: center;
+  box-shadow: 0 0 0 0 rgba(240,80,34,.6); animation: live-pulse 1.6s infinite;
+}
+@keyframes live-pulse { 70% { box-shadow: 0 0 0 0.5rem rgba(240,80,34,0); } 100% { box-shadow: 0 0 0 0 rgba(240,80,34,0); } }
+
+.giorno-mappa {
+  /* mobile: in basso, sopra i pulsanti della mappa (in alto ci sono stato e segnaposto) */
+  position: absolute; z-index: 3; bottom: 5.25rem; left: 0.75rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem;
+  padding: 0.55rem 0.6rem 0.55rem 0.9rem; border-radius: 1rem; width: fit-content; max-width: calc(100% - 1.5rem);
+  background: #1C1917; color: #fff; font-size: 0.8rem; box-shadow: 0 6px 18px rgba(0,0,0,.25);
+}
+.giorno-mappa button {
+  font-weight: 700; font-size: 0.75rem; padding: 0.35rem 0.7rem; border-radius: 999px;
+  background: #F05022; color: #fff; cursor: pointer;
+}
+@media (min-width: 768px) { .giorno-mappa { bottom: auto; top: 0.75rem; left: 50%; transform: translateX(-50%); } }
+
+.tabs-diario { display: inline-flex; padding: 3px; border-radius: 999px; border: 1px solid var(--c-line); margin-bottom: 1rem; }
+.tabs-diario button { font-size: 0.85rem; font-weight: 600; padding: 0.5rem 1rem; border-radius: 999px; color: var(--c-tx); cursor: pointer; }
+.tabs-diario button.attiva { background: #F05022; color: #fff; }
+
+.totali { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin-bottom: 1.25rem; color: var(--c-tx3); font-size: 0.95rem; }
+.totali strong { color: var(--c-tx); font-size: 1.35rem; font-weight: 800; margin-right: 0.2rem; }
+
+.giornate { display: grid; gap: 0.85rem; grid-template-columns: 1fr; }
+@media (min-width: 768px) { .giornate { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .giornate { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.giornata {
+  border: 1px solid var(--c-line); border-radius: 1.1rem; padding: 1rem 1.1rem;
+  display: flex; flex-direction: column; gap: 0.6rem; color: var(--c-tx);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.giornata.scelta { border-color: #F05022; box-shadow: 0 0 0 1px #F05022; }
+.giornata header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.giornata .tipo { font-size: 0.7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #F05022; }
+.giornata time { font-size: 0.85rem; color: var(--c-tx3); text-transform: capitalize; }
+.giornata .km { font-size: 0.9rem; }
+.giornata .km strong { font-size: 1.9rem; font-weight: 800; line-height: 1; margin-right: 0.15rem; }
+.giornata .numeri { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.88rem; font-weight: 600; }
+.giornata .numeri small { font-weight: 400; color: var(--c-tx3); margin-left: 0.15rem; }
+.giornata .comuni { font-size: 0.85rem; line-height: 1.45; }
+.giornata footer { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.25rem; }
+.azione-giornata {
+  font-size: 0.8rem; font-weight: 700; padding: 0.5rem 0.9rem; border-radius: 999px; cursor: pointer;
+  background: #F05022; color: #fff;
+}
+.azione-giornata.secondaria { background: transparent; color: var(--c-tx); border: 1px solid var(--c-line); }
+.azione-giornata:disabled { opacity: .6; cursor: default; }
+
 .dettagli {
   margin-top: 1.25rem; padding-top: 1rem;
   border-top: 1px solid var(--c-line);
