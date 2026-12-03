@@ -62,7 +62,6 @@ const dettagli = computed(() => {
     luogo && { k: 'Si trova a', v: luogo },
     p.regione && { k: 'Regione', v: p.regione },
     { k: 'Ultimo rilevamento', v: new Date(p.registrata_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ' · ' + tempoFa(p.registrata_at) },
-    { k: 'Coordinate', v: `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` },
     p.altitudine != null && { k: 'Altitudine', v: `${Math.round(p.altitudine).toLocaleString('it-IT')} m` },
     m && p.meteo?.temperatura != null && { k: 'Meteo', v: `${m[1]} ${m[0]}, ${Math.round(p.meteo.temperatura)}°C${p.meteo.vento != null ? ` · vento ${Math.round(p.meteo.vento)} km/h` : ''}` },
     p.velocita != null && p.velocita >= 1 && { k: 'Velocità', v: `${p.velocita.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km/h` },
