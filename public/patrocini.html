@@ -37,7 +37,7 @@
     a { color: inherit; }
 
     header {
-      padding: 1.1rem 1.5rem;
+      padding: 0.75rem 1.5rem;
       border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;
@@ -47,7 +47,7 @@
       background: var(--page-bg);
     }
     header .brand { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
-    header .brand img { height: 6rem; width: auto; object-fit: contain; }
+    header .brand img { height: 3.5rem; width: auto; object-fit: contain; }
 
     /* Never wraps to a second row (that alone nearly doubled the header's
        height on narrow phones) — shrinks and scrolls horizontally instead. */
@@ -145,7 +145,8 @@
     }
 
     @media (max-width: 640px) {
-      header { padding: 0.75rem 1.1rem; }
+      header { padding: 0.6rem 1.1rem; }
+      header .brand img { height: 3rem; }
       /* Tightened so the whole hero+showcase block fits one mobile screen
          without scrolling, then centered in whatever space is left between
          header and footer. */
@@ -193,12 +194,12 @@
     footer a { color: rgba(255,255,255,0.7); }
 
     /* Riga bianca fissa dei patrocini (come sul sito principale) */
-    .patrocini-strip { position: sticky; top: 0; z-index: 20; height: 3.75rem; background: #fff; border-bottom: 1px solid var(--line); }
+    .patrocini-strip { position: sticky; top: 0; z-index: 20; height: 3.5rem; background: #fff; border-bottom: 1px solid var(--line); }
     .patrocini-strip-inner { height: 100%; max-width: 90rem; margin: 0 auto; padding: 0 1.5rem; display: flex; align-items: center; justify-content: safe center; gap: 1.75rem; overflow-x: auto; scrollbar-width: none; }
     .patrocini-strip-inner::-webkit-scrollbar { display: none; }
     .patrocini-strip-label { flex-shrink: 0; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tx3); white-space: nowrap; }
     .patrocini-strip a { flex-shrink: 0; display: flex; align-items: center; height: 100%; }
-    .patrocini-strip img { height: 3.05rem; width: auto; object-fit: contain; }
+    .patrocini-strip img { height: 2.8rem; width: auto; object-fit: contain; }
     @media (max-width: 640px) {
       .patrocini-strip { height: 2.75rem; }
       .patrocini-strip-label { display: none; }
@@ -219,7 +220,7 @@
   </div></div>
 
   <header>
-    <a class="brand" href="/"><img src="/logo-light.png" alt="Un Viaggio da Sclero APS" /></a>
+    <a class="brand" href="/"><img src="/logo-nav-light.png" alt="Un Viaggio da Sclero APS" /></a>
     <nav class="subnav" aria-label="Pagine collegate">
       <a href="/patrocini.html" class="active">Patrocini</a>
       <a href="/partner.html">Partner</a>

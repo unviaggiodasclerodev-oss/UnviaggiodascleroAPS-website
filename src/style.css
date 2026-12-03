@@ -12,7 +12,7 @@
 /* ── Adaptive colour tokens ─────────────────────────────────────────────── */
 :root {
   /* Altezza della riga fissa dei patrocini in cima all'header */
-  --patrocini-h: 3.75rem;
+  --patrocini-h: 3.5rem;
   --c-tx:   #1C1917;
   --c-tx2:  #57534E;
   --c-tx3:  #78716C;

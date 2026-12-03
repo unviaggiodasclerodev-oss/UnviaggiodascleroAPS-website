@@ -20,7 +20,7 @@ function dismissBanner() {
 }
 const isInternalPage = computed(() => route.path !== '/')
 const hasSolidHeader = computed(() => isScrolled.value || isInternalPage.value)
-const logoSrc = computed(() => (!hasSolidHeader.value || isDark.value) ? '/logo.png' : '/logo-light.png')
+const logoSrc = computed(() => (!hasSolidHeader.value || isDark.value) ? '/logo-nav.png' : '/logo-nav-light.png')
 
 const navLinks = [
   { label: 'Home', to: '/' },
@@ -67,9 +67,9 @@ function navigateTo(path) {
     <!-- Scroll progress bar -->
     <div class="absolute top-[var(--patrocini-h)] left-0 h-[2px] bg-accent transition-all duration-100"
       :style="{ width: scrollProgress + '%' }" />
-    <div :class="['section-pad flex items-center justify-between', hasSolidHeader ? 'py-3' : 'py-5']">
+    <div :class="['section-pad flex items-center justify-between', hasSolidHeader ? 'py-2' : 'py-3']">
       <router-link to="/" @click.prevent="navigateTo('/')">
-        <img :src="logoSrc" alt="Un Viaggio da Sclero APS" class="h-24 w-auto object-contain" />
+        <img :src="logoSrc" alt="Un Viaggio da Sclero APS" class="h-12 md:h-16 w-auto object-contain" />
       </router-link>
 
       <nav class="hidden md:flex items-center gap-8">
