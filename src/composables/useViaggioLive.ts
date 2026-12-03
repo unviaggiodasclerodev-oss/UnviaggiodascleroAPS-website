@@ -96,10 +96,20 @@ let percorsoCache: Promise<Percorso> | null = null
 export function caricaPercorso(): Promise<Percorso> {
   percorsoCache ??= fetch('/viaggio-live/percorso.json')
     .then(r => r.json())
-    .then((p: Omit<Percorso, 'cumKm'>) => {
+    .then((p: Omit<Percorso, 'cumKm'> & { km_ufficiali?: number }) => {
       const cumKm = [0]
       for (let i = 1; i < p.coordinate.length; i++) cumKm.push(cumKm[i - 1] + haversineKm(p.coordinate[i - 1], p.coordinate[i]))
-      return { ...p, cumKm }
+      // La linea è il percorso a piedi più corto tra le tappe (OSRM): il cammino vero (sentieri,
+      // cammini, deviazioni per dormire) è più lungo. Se c'è un chilometraggio ufficiale, tutti i km
+      // (tappe, avanzamento, km alla prossima tappa) vengono riproporzionati su quello.
+      const grezzi = cumKm[cumKm.length - 1]
+      const f = p.km_ufficiali && grezzi ? p.km_ufficiali / grezzi : 1
+      return {
+        ...p,
+        km_totali: p.km_ufficiali ?? p.km_totali,
+        tappe: p.tappe.map(t => ({ ...t, km: Math.round(t.km * f * 10) / 10 })),
+        cumKm: cumKm.map(k => k * f),
+      }
     })
   return percorsoCache
 }

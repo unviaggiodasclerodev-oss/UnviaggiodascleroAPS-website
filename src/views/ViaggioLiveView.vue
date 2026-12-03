@@ -163,6 +163,56 @@ function titoloGiornata(g: Giornata) {
   const n = Math.round((new Date(g.giorno + 'T12:00:00').getTime() - new Date('2027-02-15T12:00:00').getTime()) / 86_400_000) + 1
   return g.tipo === 'cammino' ? `Giorno ${n}` : 'Dopo l\'arrivo'
 }
+// ── Riepilogo per settimana / mese ──────────────────────────────────────────
+const periodo = ref<'settimana' | 'mese'>('settimana')
+const giornoMs = 86_400_000
+const dataLocale = (d: string) => new Date(d + 'T12:00:00')
+const chiaveIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+function lunedi(d: Date) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x }
+const fmtGiornoMese = (d: Date) => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })
+interface Periodo { chiave: string; etichetta: string; titolo: string; km: number; uscite: number; su: number; corrente: boolean }
+const riepilogo = computed<Periodo[]>(() => {
+  const lista = giornateVisibili.value
+  if (!lista.length) return []
+  const oggi = new Date()
+  const settimana = periodo.value === 'settimana'
+  const inizio = (d: Date) => settimana ? lunedi(d) : new Date(d.getFullYear(), d.getMonth(), 1, 12)
+  const avanti = (d: Date) => settimana ? new Date(d.getTime() + 7 * giornoMs) : new Date(d.getFullYear(), d.getMonth() + 1, 1, 12)
+  const date = lista.map(g => dataLocale(g.giorno)).sort((a, b) => a.getTime() - b.getTime())
+  // Anche i periodi senza uscite (km 0), così la serie nel tempo non inganna
+  const fine = inizio(new Date(Math.max(date[date.length - 1].getTime(), Math.min(oggi.getTime(), date[date.length - 1].getTime() + 120 * giornoMs))))
+  const out: Periodo[] = []
+  for (let d = inizio(date[0]); d.getTime() <= fine.getTime(); d = avanti(d)) {
+    const fino = avanti(d)
+    const dentro = lista.filter(g => { const t = dataLocale(g.giorno).getTime(); return t >= d.getTime() && t < fino.getTime() })
+    const ultimo = new Date(fino.getTime() - giornoMs)
+    out.push({
+      chiave: chiaveIso(d),
+      etichetta: settimana ? fmtGiornoMese(d) : d.toLocaleDateString('it-IT', { month: 'short' }),
+      titolo: settimana ? `${fmtGiornoMese(d)} – ${fmtGiornoMese(ultimo)}` : d.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }),
+      km: dentro.reduce((a, g) => a + g.km, 0),
+      uscite: dentro.length,
+      su: dentro.reduce((a, g) => a + g.dislivello_su, 0),
+      corrente: oggi.getTime() >= d.getTime() && oggi.getTime() < fino.getTime(),
+    })
+  }
+  return out.slice(-16) // al massimo 16 colonne: restano leggibili anche su telefono
+})
+const kmMax = computed(() => Math.max(1, ...riepilogo.value.map(p => p.km)))
+/** Etichette dirette solo sul periodo in corso (o l'ultimo) e sul massimo */
+const indiciEtichettati = computed(() => {
+  const r = riepilogo.value
+  if (!r.length) return new Set<number>()
+  const iCorr = r.findIndex(p => p.corrente)
+  const iMax = r.reduce((b, p, i) => (p.km > r[b].km ? i : b), 0)
+  return new Set([iCorr >= 0 ? iCorr : r.length - 1, iMax])
+})
+const mediaPeriodo = computed(() => {
+  const r = riepilogo.value.filter(p => !p.corrente)
+  return r.length ? r.reduce((a, p) => a + p.km, 0) / r.length : 0
+})
+const periodoAttivo = ref<number | null>(null)
+
 function mediaDelGiorno(g: Giornata) {
   return media.value.filter(m => m.giorno === g.giorno)
 }
@@ -281,6 +331,34 @@ function vaiATappa(lng: number, lat: number) {
           <span><strong>{{ fmtN(totaliVisibili.su) }}</strong> m di salita</span>
           <span v-if="totaliVisibili.comuni"><strong>{{ totaliVisibili.comuni }}</strong> {{ totaliVisibili.comuni === 1 ? 'comune' : 'comuni' }}</span>
         </p>
+
+        <div v-if="riepilogo.length > 1" class="riepilogo">
+          <div class="riepilogo-testa">
+            <p class="tx text-sm font-semibold">
+              Km {{ periodo === 'settimana' ? 'per settimana' : 'per mese' }}
+              <span v-if="mediaPeriodo" class="tx3 font-normal"> · media {{ fmtKm(mediaPeriodo) }} km</span>
+            </p>
+            <div class="seg-periodo" role="group" aria-label="Raggruppa per">
+              <button type="button" :class="periodo === 'settimana' && 'attiva'" :aria-pressed="periodo === 'settimana'" @click="periodo = 'settimana'">Settimane</button>
+              <button type="button" :class="periodo === 'mese' && 'attiva'" :aria-pressed="periodo === 'mese'" @click="periodo = 'mese'">Mesi</button>
+            </div>
+          </div>
+          <div class="colonne" role="list" @mouseleave="periodoAttivo = null">
+            <button v-for="(p, i) in riepilogo" :key="p.chiave" type="button" role="listitem" class="colonna"
+              :class="[p.corrente && 'corrente', periodoAttivo === i && 'attiva']"
+              :aria-label="`${p.titolo}: ${fmtKm(p.km)} km, ${p.uscite} ${p.uscite === 1 ? 'uscita' : 'uscite'}, ${fmtN(p.su)} metri di salita`"
+              @mouseenter="periodoAttivo = i" @focus="periodoAttivo = i" @blur="periodoAttivo = null" @click="periodoAttivo = periodoAttivo === i ? null : i">
+              <span class="valore" :class="(indiciEtichettati.has(i) || periodoAttivo === i) && p.km > 0 && 'visibile'">{{ fmtKm(p.km) }}</span>
+              <span class="barra-col" :style="{ height: p.km > 0 ? Math.max(3, (p.km / kmMax) * 100) + '%' : '0' }"></span>
+              <span class="asse">{{ p.etichetta }}</span>
+              <span v-if="periodoAttivo === i" class="tip" role="tooltip">
+                <strong>{{ p.titolo }}</strong>
+                <span>{{ fmtKm(p.km) }} km · {{ p.uscite }} {{ p.uscite === 1 ? 'uscita' : 'uscite' }}</span>
+                <span>{{ fmtN(p.su) }} m di salita</span>
+              </span>
+            </button>
+          </div>
+        </div>
 
         <div class="giornate">
           <article v-for="g in giornateVisibili" :key="g.giorno" :class="['giornata', giornoScelto?.g.giorno === g.giorno && 'scelta']">
@@ -422,6 +500,39 @@ function vaiATappa(lng: number, lat: number) {
 
 .totali { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin-bottom: 1.25rem; color: var(--c-tx3); font-size: 0.95rem; }
 .totali strong { color: var(--c-tx); font-size: 1.35rem; font-weight: 800; margin-right: 0.2rem; }
+
+.riepilogo { border: 1px solid var(--c-line); border-radius: 1.1rem; padding: 1rem 1.1rem 0.75rem; margin-bottom: 1rem; }
+.riepilogo-testa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.seg-periodo { display: inline-flex; padding: 2px; border-radius: 999px; border: 1px solid var(--c-line); }
+.seg-periodo button { font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.75rem; border-radius: 999px; color: var(--c-tx); cursor: pointer; }
+.seg-periodo button.attiva { background: #1C1917; color: #fff; }
+:global(html.dark) .seg-periodo button.attiva { background: #F5F5F4; color: #1C1917; }
+.colonne {
+  display: flex; align-items: stretch; gap: 2px; height: 9.5rem;
+  border-bottom: 1px solid var(--c-line); /* linea di base recessiva */
+  padding-top: 1.25rem; /* spazio per le etichette sopra le colonne */
+}
+.colonna {
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  cursor: pointer; background: transparent; padding: 0 1px;
+}
+.colonna .barra-col { width: 100%; max-width: 2.25rem; background: #F05022; border-radius: 4px 4px 0 0; opacity: 0.55; transition: opacity .15s ease; }
+.colonna.corrente .barra-col, .colonna.attiva .barra-col, .colonna:hover .barra-col { opacity: 1; }
+.colonna .valore { font-size: 0.68rem; font-weight: 700; color: var(--c-tx); margin-bottom: 2px; visibility: hidden; white-space: nowrap; }
+.colonna .valore.visibile { visibility: visible; }
+.colonna .asse {
+  position: absolute; top: 100%; margin-top: 4px; font-size: 0.62rem; color: var(--c-tx3); white-space: nowrap;
+}
+.colonne { margin-bottom: 1.5rem; }
+/* su schermi stretti con tante colonne: etichetta dell'asse una sì e una no */
+@media (max-width: 640px) { .colonna:nth-child(even) .asse { visibility: hidden; } .colonna.corrente .asse { visibility: visible; } }
+.colonna .tip {
+  position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 5;
+  display: grid; gap: 2px; padding: 0.5rem 0.65rem; border-radius: 0.6rem; white-space: nowrap;
+  background: #1C1917; color: #fff; font-size: 0.72rem; box-shadow: 0 6px 18px rgba(0,0,0,.25); pointer-events: none;
+}
+.colonna:first-child .tip, .colonna:nth-child(2) .tip { left: 0; transform: none; }
+.colonna:last-child .tip, .colonna:nth-last-child(2) .tip { left: auto; right: 0; transform: none; }
 
 .giornate { display: grid; gap: 0.85rem; grid-template-columns: 1fr; }
 @media (min-width: 768px) { .giornate { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
