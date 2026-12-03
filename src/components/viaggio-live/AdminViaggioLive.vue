@@ -165,7 +165,10 @@ async function invia() {
     progresso.value = 'Fatto ✓'
     await caricaLista()
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
+    // Gli errori di Supabase sono oggetti semplici ({ message, details, hint, code }), non Error
+    console.error(e)
+    const o = e as { message?: string; details?: string; hint?: string; code?: string }
+    const msg = [o?.message ?? String(e), o?.details, o?.hint, o?.code && `(codice ${o.code})`].filter(Boolean).join(' — ')
     progresso.value = ''
     alert('Errore durante il caricamento: ' + msg +
       (/decode|createImageBitmap|source image/i.test(msg) ? '\n\nSe è una foto HEIC da iPhone, esportala come JPG oppure caricala da Safari.' : ''))
