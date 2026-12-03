@@ -142,7 +142,7 @@ function formatDataIt(iso) {
 
 const materiali = [
   { nome: 'Logo — versione per sfondi scuri', formato: 'PNG', peso: '—', href: '/logo.png' },
-  { nome: 'Logo — versione per sfondi chiari', formato: 'JPG', peso: '—', href: '/logo-light.jpg' },
+  { nome: 'Logo — versione per sfondi chiari', formato: 'PNG', peso: '—', href: '/logo-light.png' },
   { nome: 'Statuto dell’associazione', formato: 'PDF', peso: '—', href: '/statuto/Statuto Unviaggiodasclero.pdf' },
 ]
 const materialiMancanti = [

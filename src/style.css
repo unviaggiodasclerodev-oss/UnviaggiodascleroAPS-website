@@ -11,6 +11,8 @@
 
 /* ── Adaptive colour tokens ─────────────────────────────────────────────── */
 :root {
+  /* Altezza della riga fissa dei patrocini in cima all'header */
+  --patrocini-h: 3.75rem;
   --c-tx:   #1C1917;
   --c-tx2:  #57534E;
   --c-tx3:  #78716C;
@@ -29,8 +31,10 @@ html.dark {
   --c-ovl:  rgba(0,0,0,.55);
 }
 
+@media (max-width: 640px) { :root { --patrocini-h: 2.75rem; } }
+
 @layer base {
-  html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+  html { scroll-behavior: smooth; scroll-padding-top: var(--patrocini-h); -webkit-font-smoothing: antialiased; }
   body {
     font-family: Barlow, system-ui, sans-serif;
     background-color: #FFFFFF;

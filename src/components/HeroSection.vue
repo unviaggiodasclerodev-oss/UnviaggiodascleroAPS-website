@@ -10,7 +10,7 @@ function scrollTo(href) {
 </script>
 
 <template>
-  <section id="hero" class="relative h-dvh min-h-[640px] flex items-end justify-center overflow-hidden film-grain">
+  <section id="hero" class="relative h-[calc(100dvh-var(--patrocini-h))] min-h-[640px] flex items-end justify-center overflow-hidden film-grain">
     <!-- Photo background — Ken Burns slow zoom -->
     <div class="absolute inset-0 z-0 overflow-hidden">
       <img

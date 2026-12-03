@@ -34,7 +34,8 @@ onMounted(() => {
     <router-view />
   </template>
 
-  <div v-else>
+  <!-- padding = altezza della riga patrocini fissa, così nessuna pagina ci finisce sotto -->
+  <div v-else class="pt-[var(--patrocini-h)]">
     <NavBar />
     <router-view />
     <FooterSection />

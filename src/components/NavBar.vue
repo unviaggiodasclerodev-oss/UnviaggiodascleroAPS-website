@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDarkMode } from '../composables/useDarkMode.js'
 import { useAuth } from '../composables/useAuth'
+import { patrocini } from '../data/patrocini'
 
 const { isDark, toggle } = useDarkMode()
 const { currentUser } = useAuth()
@@ -19,7 +20,7 @@ function dismissBanner() {
 }
 const isInternalPage = computed(() => route.path !== '/')
 const hasSolidHeader = computed(() => isScrolled.value || isInternalPage.value)
-const logoSrc = computed(() => (!hasSolidHeader.value || isDark.value) ? '/logo.png' : '/logo-light.jpg')
+const logoSrc = computed(() => (!hasSolidHeader.value || isDark.value) ? '/logo.png' : '/logo-light.png')
 
 const navLinks = [
   { label: 'Home', to: '/' },
@@ -53,8 +54,18 @@ function navigateTo(path) {
       ? (isDark ? 'bg-stone-900/95 backdrop-blur-md border-b border-white/10' : 'bg-white/95 backdrop-blur-md border-b border-stone-200')
       : 'bg-transparent'
   ]">
+    <!-- Patrocini: riga bianca sempre visibile, in tutti i temi -->
+    <div class="patrocini-strip">
+      <div class="patrocini-strip-inner">
+        <span class="patrocini-strip-label">Con il patrocinio di</span>
+        <a v-for="p in patrocini" :key="p.label" :href="p.href" target="_blank" rel="noopener"
+          :title="p.label" :aria-label="p.label">
+          <img :src="p.logo" :alt="p.label" />
+        </a>
+      </div>
+    </div>
     <!-- Scroll progress bar -->
-    <div class="absolute top-0 left-0 h-[2px] bg-accent transition-all duration-100"
+    <div class="absolute top-[var(--patrocini-h)] left-0 h-[2px] bg-accent transition-all duration-100"
       :style="{ width: scrollProgress + '%' }" />
     <div :class="['section-pad flex items-center justify-between', hasSolidHeader ? 'py-3' : 'py-5']">
       <router-link to="/" @click.prevent="navigateTo('/')">
@@ -158,6 +169,45 @@ function navigateTo(path) {
 </template>
 
 <style scoped>
+.patrocini-strip {
+  height: var(--patrocini-h);
+  background: #fff;
+  border-bottom: 1px solid #E7E5E4;
+}
+/* Una riga sola: con tanti patrocini scorre in orizzontale invece di andare a capo.
+   "safe center" la tiene centrata finché c'è spazio, senza tagliare il primo logo dopo. */
+.patrocini-strip-inner {
+  height: 100%;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 5vw, 5rem);
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 1.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.patrocini-strip-inner::-webkit-scrollbar { display: none; }
+.patrocini-strip-label {
+  flex-shrink: 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #78716C;
+  white-space: nowrap;
+}
+.patrocini-strip a { flex-shrink: 0; display: flex; align-items: center; height: 100%; }
+.patrocini-strip img {
+  height: calc(var(--patrocini-h) - 0.7rem);
+  width: auto;
+  object-fit: contain;
+}
+@media (max-width: 640px) {
+  .patrocini-strip-label { display: none; }
+  .patrocini-strip-inner { gap: 0.75rem; padding: 0 0.75rem; }
+}
 .slide-enter-active, .slide-leave-active { transition: all 0.3s ease; }
 .slide-enter-from, .slide-leave-to { opacity: 0; transform: translateY(-10px); }
 .ribbon-enter-active, .ribbon-leave-active { transition: all 0.25s ease; }

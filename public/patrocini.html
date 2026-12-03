@@ -113,53 +113,32 @@
       margin: 0 0 2.5rem;
     }
 
-    /* One logo at a time, centered, crossfading in/out on a shared timeline —
-       every item uses the identical keyframes but a staggered animation-delay,
-       so exactly one is in its "visible" window at any moment. */
-    .showcase {
-      position: relative;
-      width: 100%;
-      height: 11rem;
-      max-width: 28rem;
-      margin: 0 auto 3.5rem;
+    /* Tutti i patrocini in fila e sempre visibili; la riga va a capo
+       da sola quando se ne aggiungono altri. */
+    .patrocini-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2.5rem 4rem;
+      margin: 0 auto 4rem;
     }
-    .showcase a {
-      position: absolute;
-      inset: 0;
+    .patrocini-row a {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 0.6rem;
+      gap: 0.5rem;
       text-decoration: none;
-      opacity: 0;
-      pointer-events: none;
-      animation-name: showcase-fade;
-      animation-duration: 15.0s;
-      animation-timing-function: ease-in-out;
-      animation-iteration-count: infinite;
-      animation-fill-mode: both;
+      transition: transform 0.2s ease;
     }
-    /* opacity interpolates smoothly across every stop below; pointer-events
-       is a discrete property (flips once, at the midpoint of the interval
-       it's defined over) so give it its own tight interval right at the
-       peak — that's harmless, unlike doing the same trick with opacity or
-       visibility, which would make the fade itself pop instead of smoothly
-       blend (that was a real bug here: an earlier version animated
-       visibility alongside opacity in the same stops, so every item stayed
-       hidden through the first half of its own fade-in and vanished before
-       its fade-out visually finished). */
-    @keyframes showcase-fade {
-      0%, 20.0%, 100% { opacity: 0; pointer-events: none; }
-      4.0%, 16.0% { opacity: 1; pointer-events: auto; }
-    }
-    .showcase img {
-      height: calc(6.5rem * var(--scale, 1));
-      max-width: 100%;
+    .patrocini-row a:hover { transform: translateY(-2px); }
+    .patrocini-row img {
+      height: calc(5.5rem * var(--scale, 1));
+      max-width: 16rem;
       width: auto;
       object-fit: contain;
     }
-    .showcase span {
+    .patrocini-row span {
       font-size: 0.8rem;
       font-weight: 600;
       color: var(--tx3);
@@ -181,8 +160,8 @@
       h1 { margin-bottom: 0.65rem; }
       .intro { margin-bottom: 1.5rem; }
       .group-title { margin-bottom: 1.25rem; }
-      .showcase { height: 8rem; max-width: 20rem; margin-bottom: 1.75rem; }
-      .showcase img { height: calc(4.5rem * var(--scale, 1)); }
+      .patrocini-row { gap: 1.75rem 2.25rem; margin-bottom: 2.25rem; }
+      .patrocini-row img { height: calc(3.75rem * var(--scale, 1)); max-width: 10rem; }
       .back-link-wrap { margin-top: 0; }
     }
 
@@ -212,12 +191,35 @@
       font-size: 0.75rem;
     }
     footer a { color: rgba(255,255,255,0.7); }
+
+    /* Riga bianca fissa dei patrocini (come sul sito principale) */
+    .patrocini-strip { position: sticky; top: 0; z-index: 20; height: 3.75rem; background: #fff; border-bottom: 1px solid var(--line); }
+    .patrocini-strip-inner { height: 100%; max-width: 90rem; margin: 0 auto; padding: 0 1.5rem; display: flex; align-items: center; justify-content: safe center; gap: 1.75rem; overflow-x: auto; scrollbar-width: none; }
+    .patrocini-strip-inner::-webkit-scrollbar { display: none; }
+    .patrocini-strip-label { flex-shrink: 0; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tx3); white-space: nowrap; }
+    .patrocini-strip a { flex-shrink: 0; display: flex; align-items: center; height: 100%; }
+    .patrocini-strip img { height: 3.05rem; width: auto; object-fit: contain; }
+    @media (max-width: 640px) {
+      .patrocini-strip { height: 2.75rem; }
+      .patrocini-strip-label { display: none; }
+      .patrocini-strip-inner { gap: 0.75rem; padding: 0 0.75rem; }
+      .patrocini-strip img { height: 2.05rem; }
+    }
   </style>
 </head>
 <body>
 
+  <div class="patrocini-strip"><div class="patrocini-strip-inner">
+    <span class="patrocini-strip-label">Con il patrocinio di</span>
+    <a href="https://www.ministeroturismo.gov.it" target="_blank" rel="noopener" title="Ministero del Turismo" aria-label="Ministero del Turismo"><img src="/patrocini/ministero-turismo.png" alt="Ministero del Turismo" /></a>
+    <a href="https://www.regione.veneto.it" target="_blank" rel="noopener" title="Regione del Veneto" aria-label="Regione del Veneto"><img src="/patrocini/regione-veneto-colore.png" alt="Regione del Veneto" /></a>
+    <a href="https://comune.valdobbiadene.tv.it" target="_blank" rel="noopener" title="Comune di Valdobbiadene" aria-label="Comune di Valdobbiadene"><img src="/patrocini/Stemma-di-Valdobbiadene.webp" alt="Comune di Valdobbiadene" /></a>
+    <a href="https://collineconeglianovaldobbiadene.it/" target="_blank" rel="noopener" title="Colline del Prosecco di Conegliano e Valdobbiadene" aria-label="Colline del Prosecco di Conegliano e Valdobbiadene"><img src="/patrocini/Associazione_color-positivo%20(7)%20(4).png" alt="Colline del Prosecco di Conegliano e Valdobbiadene" /></a>
+    <a href="https://www.aism.it" target="_blank" rel="noopener" title="AISM — Associazione Italiana Sclerosi Multipla" aria-label="AISM — Associazione Italiana Sclerosi Multipla"><img src="/patrocini/aism.png" alt="AISM — Associazione Italiana Sclerosi Multipla" /></a>
+  </div></div>
+
   <header>
-    <a class="brand" href="/"><img src="/logo-light.jpg" alt="Un Viaggio da Sclero APS" /></a>
+    <a class="brand" href="/"><img src="/logo-light.png" alt="Un Viaggio da Sclero APS" /></a>
     <nav class="subnav" aria-label="Pagine collegate">
       <a href="/patrocini.html" class="active">Patrocini</a>
       <a href="/partner.html">Partner</a>
@@ -233,22 +235,22 @@
 
     <h2 class="group-title">Patrocini istituzionali</h2>
 
-    <div class="showcase">
-      <a href="https://www.regione.veneto.it" target="_blank" rel="noopener" aria-label="Regione del Veneto" style="animation-delay: 0.0s;">
+    <div class="patrocini-row">
+      <a href="https://www.ministeroturismo.gov.it" target="_blank" rel="noopener" aria-label="Ministero del Turismo" title="Ministero del Turismo">
+        <img src="/patrocini/ministero-turismo.png" alt="Ministero del Turismo" />
+      </a>
+      <a href="https://www.regione.veneto.it" target="_blank" rel="noopener" aria-label="Regione del Veneto" title="Regione del Veneto">
         <img src="/patrocini/regione-veneto-colore.png" alt="Regione del Veneto" />
       </a>
-      <a href="https://comune.valdobbiadene.tv.it" target="_blank" rel="noopener" aria-label="Comune di Valdobbiadene" style="animation-delay: 3.0s;">
+      <a href="https://comune.valdobbiadene.tv.it" target="_blank" rel="noopener" aria-label="Comune di Valdobbiadene" title="Comune di Valdobbiadene">
         <img src="/patrocini/Stemma-di-Valdobbiadene.webp" alt="Comune di Valdobbiadene" />
         <span>Comune di Valdobbiadene</span>
       </a>
-      <a href="https://collineconeglianovaldobbiadene.it/" target="_blank" rel="noopener" aria-label="Colline del Prosecco di Conegliano e Valdobbiadene" style="animation-delay: 6.0s;">
+      <a href="https://collineconeglianovaldobbiadene.it/" target="_blank" rel="noopener" aria-label="Colline del Prosecco di Conegliano e Valdobbiadene" title="Colline del Prosecco di Conegliano e Valdobbiadene">
         <img src="/patrocini/Associazione_color-positivo%20(7)%20(4).png" alt="Colline del Prosecco di Conegliano e Valdobbiadene" />
       </a>
-      <a href="https://www.aism.it" target="_blank" rel="noopener" aria-label="AISM — Associazione Italiana Sclerosi Multipla" style="animation-delay: 9.0s; --scale: 1.45;">
+      <a href="https://www.aism.it" target="_blank" rel="noopener" aria-label="AISM — Associazione Italiana Sclerosi Multipla" title="AISM — Associazione Italiana Sclerosi Multipla" style="--scale: 1.45;">
         <img src="/patrocini/aism.png" alt="AISM — Associazione Italiana Sclerosi Multipla" />
-      </a>
-      <a href="https://www.ministeroturismo.gov.it" target="_blank" rel="noopener" aria-label="Ministero del Turismo" style="animation-delay: 12.0s;">
-        <img src="/patrocini/ministero-turismo.png" alt="Ministero del Turismo" />
       </a>
     </div>
 

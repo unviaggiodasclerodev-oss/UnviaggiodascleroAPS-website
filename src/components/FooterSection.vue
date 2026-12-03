@@ -1,5 +1,6 @@
 <script setup>
 import { useCookieConsent } from '../composables/useCookieConsent'
+import { patrocini } from '../data/patrocini'
 const { riapriBanner } = useCookieConsent()
 </script>
 
@@ -70,6 +71,15 @@ const { riapriBanner } = useCookieConsent()
             </a>
           </div>
         </div>
+      </div>
+
+      <!-- Patrocini: solo loghi, piccoli, su fondo bianco per restare leggibili -->
+      <div class="mb-10 flex justify-center">
+        <a href="/patrocini.html" aria-label="Patrocini"
+          class="inline-flex flex-wrap items-center justify-center gap-x-6 gap-y-3 bg-white rounded-xl px-5 py-3 max-w-full">
+          <img v-for="p in patrocini" :key="p.label" :src="p.logo" :alt="p.label" :title="p.label"
+            class="h-8 w-auto object-contain" loading="lazy" />
+        </a>
       </div>
 
       <div class="border-t border-stone-800 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
