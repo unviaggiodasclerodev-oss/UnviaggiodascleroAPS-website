@@ -105,4 +105,15 @@ router.afterEach((to) => {
   }
 })
 
+// Dopo un nuovo deploy i vecchi file della pagina non esistono più: si ricarica una volta.
+router.onError((err, to) => {
+  if (/dynamically imported module|Importing a module script failed|Failed to fetch/i.test(String(err?.message ?? err))
+      && !sessionStorage.getItem('ricaricato:' + to.fullPath)) {
+    sessionStorage.setItem('ricaricato:' + to.fullPath, '1')
+    location.assign(to.fullPath)
+  } else {
+    throw err
+  }
+})
+
 export default router
