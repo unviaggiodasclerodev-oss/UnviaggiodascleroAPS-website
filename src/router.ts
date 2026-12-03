@@ -43,6 +43,8 @@ const routes: RouteRecordRaw[] = [
   // Viaggio Live 2027 — ancora latente: non linkata, noindex, raggiungibile solo digitando l'URL.
   // Caricata a parte, così la libreria della mappa non pesa sul resto del sito.
   { path: '/viaggiolive2027', name: 'viaggio-live', component: () => import('./views/ViaggioLiveView.vue'),
+    // indirizzi simili digitati a mano portano comunque alla pagina
+    alias: ['/viaggiolive', '/viaggio-live', '/viaggio-live-2027', '/viaggiolive-2027', '/viaggio-live2027', '/live', '/live2027'],
     meta: { title: 'Viaggio Live 2027 - Un Viaggio da Sclero APS', noindex: true } },
 
   // Admin — requires authenticated session
