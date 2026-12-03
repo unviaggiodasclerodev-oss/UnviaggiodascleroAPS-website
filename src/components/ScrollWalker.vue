@@ -2,12 +2,15 @@
 // Indicatore di lettura: Michele (testa vera, corpo da escursionista con zaino e bastoncino)
 // cammina lungo un sentiero tratteggiato sotto l'header, da sinistra (inizio pagina)
 // a destra (fine pagina). Muove le gambe solo mentre si scorre; scorrendo verso l'alto si gira.
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 
 const progresso = ref(0)      // 0–1
 const cammina = ref(false)
 const indietro = ref(false)
 const visibile = ref(false)   // solo se la pagina scorre davvero
+
+// Fermo all'inizio o alla fine della pagina: l'omino sparisce (ricompare appena si scorre)
+const aiBordi = computed(() => !cammina.value && (progresso.value <= 0.002 || progresso.value >= 0.998))
 
 let ultimoY = 0
 let timer = 0
@@ -49,7 +52,7 @@ onUnmounted(() => {
 <template>
   <div v-show="visibile" class="sentiero" aria-hidden="true">
     <div class="fatto" :style="{ width: `calc(${progresso} * (100% - var(--omino-w)) + var(--omino-w) / 2)` }" />
-    <div :class="['omino', cammina && 'cammina', indietro && 'indietro']"
+    <div :class="['omino', cammina && 'cammina', indietro && 'indietro', aiBordi && 'nascosto']"
       :style="{ left: `calc(${progresso} * (100% - var(--omino-w)))` }">
       <svg viewBox="0 -17 40 75" class="corpo">
         <!-- gamba dietro -->
@@ -107,9 +110,10 @@ onUnmounted(() => {
 
 .omino {
   position: absolute; bottom: -1px; width: var(--omino-w); height: 100%;
-  transition: left 120ms linear;
+  transition: left 120ms linear, opacity 350ms ease;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
 }
+.omino.nascosto { opacity: 0; }
 .omino.indietro .corpo { transform: scaleX(-1); }
 .corpo { width: 100%; height: 100%; overflow: visible; transform-origin: 50% 50%; }
 
