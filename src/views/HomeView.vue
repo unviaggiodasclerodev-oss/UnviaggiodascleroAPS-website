@@ -21,7 +21,6 @@ useScrollReveal()
     <LiveHeroCta />
     <HeroSection />
     <MediaLogos />
-    <PatrociniTeaser />
     <main id="main-content">
       <div class="journey-host">
         <JourneyLine />
@@ -58,6 +57,7 @@ useScrollReveal()
 
         <Viaggio2027 :show-tappe="false" />
         <AssociazioneTeaser />
+        <PatrociniTeaser />
         <CtaBanner
           title="Hai domande? Siamo qui."
           subtitle="Scrivici per qualsiasi informazione sul viaggio, sull'associazione o per collaborare con noi."
