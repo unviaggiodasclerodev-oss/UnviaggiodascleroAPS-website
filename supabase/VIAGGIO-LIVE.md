@@ -15,11 +15,17 @@ Gestione contenuti: **/admin → Viaggio Live**.
    supabase secrets set VIAGGIO_LIVE_TOKEN=<stringa lunga e casuale>
    supabase functions deploy viaggio-posizione --no-verify-jwt
    ```
-3. **LocaToWeb** — l'app deve inviare la posizione a
-   `https://<progetto>.supabase.co/functions/v1/viaggio-posizione?token=<TOKEN>&lat=..&lon=..&timestamp=..`
-   (oppure POST JSON). Se LocaToWeb non può inviare (push) ma espone solo la
-   sua pagina/feed, si aggiunge un piccolo job che la legge ogni minuto e la
-   gira alla stessa tabella: il resto del sito non cambia.
+3. **LocaToWeb** — la posizione viene *letta* da LocaToWeb ogni minuto:
+   - esegui `supabase/migrations/20261204_locatoweb_sync.sql` (sostituendo
+     `IL-TUO-TOKEN` con il valore di `VIAGGIO_LIVE_TOKEN`);
+   - in /admin → Viaggio Live → "Tracciamento LocaToWeb" incolla il link
+     `https://locatoweb.com/map/single/<numero>` e salva. Se Michele avvia un
+     nuovo tracciamento, aggiorna il link.
+   - Nota: LocaToWeb non ha un'API pubblica documentata; usiamo l'endpoint JSON
+     della sua pagina di follow (`/api/data/GetMapDataSingle2?id=<numero>`).
+     Se un giorno cambia, va aggiornata solo `syncLocatoweb()` nella funzione.
+   - In alternativa, qualsiasi app può inviare la posizione direttamente a
+     `.../functions/v1/viaggio-posizione?token=<TOKEN>&lat=..&lon=..`.
 4. **Sicurezza account admin** — chiunque sia autenticato è admin: in
    Supabase → Authentication → Providers verificare che le nuove registrazioni
    (sign-up) siano disattivate.

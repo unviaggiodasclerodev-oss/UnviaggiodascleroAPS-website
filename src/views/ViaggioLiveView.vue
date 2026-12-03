@@ -179,7 +179,8 @@ function vaiATappa(lng: number, lat: number) {
    la scheda sotto, così si capisce che si può scorrere. */
 .mappa-section {
   position: relative;
-  height: calc(100svh - var(--patrocini-h) - v-bind(offsetHeader + 'px') - 5.5rem);
+  /* Mobile: riquadro quasi quadrato, in cui l'Italia riempie lo spazio, e scheda subito sotto */
+  height: min(calc(100svh - var(--patrocini-h) - v-bind(offsetHeader + 'px') - 5.5rem), 125vw);
   min-height: 22rem;
 }
 @media (min-width: 768px) {

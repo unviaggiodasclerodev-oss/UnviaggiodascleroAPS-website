@@ -17,13 +17,16 @@ const erroreSetup = ref('')
 // ── Impostazioni live ────────────────────────────────────────────────────────
 const ritardo = ref(30)
 const liveAttivo = ref(true)
+const locatoweb = ref('')
+// Accetta sia il numero sia il link intero (locatoweb.com/map/single/1200371939)
+const locatowebId = computed(() => locatoweb.value.match(/(\d{6,})/)?.[1] ?? '')
 const salvandoConfig = ref(false)
 const ultimaPosizione = ref<{ lat: number; lng: number; registrata_at: string } | null>(null)
 
 async function caricaConfig() {
   const { data, error } = await supabase.from('viaggio_live_config').select('*').eq('id', 1).maybeSingle()
   if (error) { erroreSetup.value = 'Tabelle non ancora create su Supabase: esegui supabase/migrations/20261203_viaggio_live.sql nel SQL Editor.'; return }
-  if (data) { ritardo.value = data.ritardo_minuti; liveAttivo.value = data.live_attivo }
+  if (data) { ritardo.value = data.ritardo_minuti; liveAttivo.value = data.live_attivo; locatoweb.value = data.locatoweb_track_id ?? '' }
   const pos = await supabase.from('viaggio_posizioni').select('lat, lng, registrata_at')
     .order('registrata_at', { ascending: false }).limit(1)
   ultimaPosizione.value = pos.data?.[0] ?? null
@@ -31,7 +34,10 @@ async function caricaConfig() {
 async function salvaConfig() {
   salvandoConfig.value = true
   const { error } = await supabase.from('viaggio_live_config')
-    .update({ ritardo_minuti: ritardo.value, live_attivo: liveAttivo.value, updated_at: new Date().toISOString() }).eq('id', 1)
+    .update({
+      ritardo_minuti: ritardo.value, live_attivo: liveAttivo.value,
+      locatoweb_track_id: locatowebId.value || null, updated_at: new Date().toISOString(),
+    }).eq('id', 1)
   salvandoConfig.value = false
   if (error) alert('Errore nel salvataggio: ' + error.message)
 }
@@ -324,6 +330,17 @@ onMounted(async () => {
           <p class="hint">Per sicurezza di Michele. Tu qui la vedi sempre in tempo reale.</p>
         </div>
         <label class="check self-center"><input v-model="liveAttivo" type="checkbox" /> Mostra la posizione al pubblico</label>
+      </div>
+      <div class="field">
+        <label class="lbl">Tracciamento LocaToWeb (link o numero)</label>
+        <input v-model="locatoweb" type="text" placeholder="https://locatoweb.com/map/single/…" class="inp" />
+        <p class="hint">
+          La posizione viene letta da qui ogni minuto.
+          <template v-if="locatowebId"> Numero: <strong>{{ locatowebId }}</strong> ·
+            <a :href="`https://locatoweb.com/map/single/${locatowebId}`" target="_blank" rel="noopener" class="underline">apri su LocaToWeb</a></template>
+          <template v-else-if="locatoweb"> <span class="text-red-500">Numero non riconosciuto.</span></template>
+          Se Michele avvia un nuovo tracciamento, incolla qui il nuovo link e salva.
+        </p>
       </div>
       <button type="button" class="btn" :disabled="salvandoConfig" @click="salvaConfig">{{ salvandoConfig ? 'Salvo…' : 'Salva' }}</button>
 

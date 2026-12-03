@@ -5,6 +5,7 @@
 //
 // Accetta formati diversi, così va bene per LocaToWeb o qualunque app/tracker
 // che sappia fare una richiesta HTTP:
+//   GET  .../viaggio-posizione?token=XXX&sync=locatoweb   ← legge da LocaToWeb (pg_cron, ogni minuto)
 //   GET  .../viaggio-posizione?token=XXX&lat=45.1&lon=11.2[&timestamp=...][&accuracy=8]
 //   POST .../viaggio-posizione  (header "x-api-key: XXX" oppure ?token=XXX)
 //        body JSON: { "lat": 45.1, "lng": 11.2, "timestamp": "...", "accuracy": 8 }
@@ -54,10 +55,50 @@ function parsePoint(p: Raw) {
   }
 }
 
+// ── LocaToWeb ────────────────────────────────────────────────────────────────
+// LocaToWeb non ha un'API pubblica documentata: usiamo lo stesso endpoint JSON che
+// usa la sua pagina di follow (locatoweb.com/map/single/<id>). L'id del tracciamento
+// sta in viaggio_live_config.locatoweb_track_id ed è modificabile dall'admin.
+// Gli orari di LocaToWeb non hanno anno/fuso orario, quindi registriamo l'ora di lettura.
+async function syncLocatoweb() {
+  const { data: cfg } = await supabase.from('viaggio_live_config').select('locatoweb_track_id').eq('id', 1).maybeSingle()
+  const trackId = String(cfg?.locatoweb_track_id ?? '').trim()
+  if (!/^\d+$/.test(trackId)) return Response.json({ ok: false, motivo: 'nessun tracciamento LocaToWeb impostato' })
+
+  const res = await fetch(`https://locatoweb.com/api/data/GetMapDataSingle2?id=${trackId}&showall=-1`, {
+    headers: { Accept: 'application/json', 'User-Agent': 'viaggio-live-sync' },
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!res.ok) return Response.json({ ok: false, motivo: `LocaToWeb HTTP ${res.status}` }, { status: 502 })
+  const d = await res.json() as {
+    IsActive?: boolean; Status?: string
+    Pins?: { Pos?: { Lat: string; Lon: string } }[]
+    StartPos?: { Lat: string; Lon: string }
+  }
+  const pos = d.Pins?.at(-1)?.Pos ?? d.StartPos
+  const lat = num(pos?.Lat), lng = num(pos?.Lon)
+  if (lat === null || lng === null) return Response.json({ ok: false, motivo: 'nessuna posizione nel tracciamento' })
+
+  // Salva solo se la posizione è cambiata (o se l'ultima ha più di 10 minuti, per dire "è vivo")
+  const { data: last } = await supabase.from('viaggio_posizioni').select('lat, lng, registrata_at')
+    .order('registrata_at', { ascending: false }).limit(1)
+  const prev = last?.[0]
+  const uguale = prev && Math.abs(prev.lat - lat) < 1e-6 && Math.abs(prev.lng - lng) < 1e-6
+  const recente = prev && Date.now() - new Date(prev.registrata_at).getTime() < 10 * 60_000
+  if (uguale && recente) return Response.json({ ok: true, salvate: 0, stato: d.Status })
+
+  const { error } = await supabase.from('viaggio_posizioni').insert({ lat, lng, fonte: 'locatoweb' })
+  if (error) return new Response(error.message, { status: 500 })
+  return Response.json({ ok: true, salvate: 1, stato: d.Status })
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url)
   const given = req.headers.get('x-api-key') ?? url.searchParams.get('token') ?? ''
   if (!TOKEN || given !== TOKEN) return new Response('unauthorized', { status: 401 })
+
+  // Modalità "sync": legge l'ultima posizione da LocaToWeb (chiamata ogni minuto da pg_cron)
+  if (url.searchParams.get('sync') === 'locatoweb') return syncLocatoweb()
 
   let raws: Raw[] = []
   if (req.method === 'GET') {

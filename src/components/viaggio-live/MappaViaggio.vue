@@ -19,6 +19,14 @@ const ACCENT = '#F05022'
 const el = ref<HTMLDivElement | null>(null)
 const pronta = ref(false)
 const seguendo = ref(false)
+// Bloccata di default: trascinare con il dito (o la rotella) fa scorrere la pagina, non la mappa.
+// Zoom +/−, "Segui Michele", tocchi su tappe e foto funzionano comunque.
+const esplora = ref(false)
+// true quando l'utente ha scelto una vista (tappa, Segui Michele, esplorazione):
+// in quel caso un ridimensionamento non deve rimettere tutta l'Italia.
+let vistaScelta = false
+// L'area consentita: l'Italia con un po' di margine (non si "perde" la mappa in Europa)
+const LIMITI_ITALIA: [[number, number], [number, number]] = [[-1, 30], [27, 51.5]]
 let map: MLMap | null = null
 let markerMichele: Marker | null = null
 let markerMedia: Marker[] = []
@@ -150,19 +158,26 @@ function aggiornaMedia() {
 function inquadraTutto(animato = true) {
   if (!map || !props.percorso) return
   seguendo.value = false
+  vistaScelta = false
   const b = new maplibregl.LngLatBounds()
   props.percorso.coordinate.forEach(c => b.extend(c))
-  map.fitBounds(b, { padding: { top: 64, bottom: 80, left: 36, right: 36 }, duration: animato ? 800 : 0 })
+  const stretto = (el.value?.clientWidth ?? 1000) < 640
+  map.fitBounds(b, {
+    padding: stretto ? { top: 56, bottom: 64, left: 34, right: 58 } : { top: 64, bottom: 80, left: 36, right: 36 },
+    duration: animato ? 800 : 0,
+  })
 }
 
 function seguiMichele() {
   if (!map || !props.posizione) return
   seguendo.value = true
+  vistaScelta = true
   map.flyTo({ center: [props.posizione.lng, props.posizione.lat], zoom: 11, duration: 1200 })
 }
 
 function vaiA(lng: number, lat: number, zoom = 11) {
   seguendo.value = false
+  vistaScelta = true
   map?.flyTo({ center: [lng, lat], zoom, duration: 1200 })
 }
 defineExpose({ vaiA, inquadraTutto, seguiMichele })
@@ -177,13 +192,22 @@ onMounted(() => {
     cooperativeGestures: false,
     dragRotate: false,
     pitchWithRotate: false,
+    maxBounds: LIMITI_ITALIA,
+    dragPan: false,
+    scrollZoom: false,
+    touchZoomRotate: false,
+    doubleClickZoom: false,
+    keyboard: false,
   })
-  map.touchZoomRotate.disableRotation()
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-  map.on('dragstart', () => { seguendo.value = false })
+  map.on('dragstart', () => { seguendo.value = false; vistaScelta = true })
+  map.on('zoomstart', e => { if ((e as { originalEvent?: unknown }).originalEvent) vistaScelta = true })
   // La mappa si ridimensiona da sola solo col resize della finestra: qui seguiamo il contenitore
   // (cambia quando si chiude la fascia "Sostieni" o ruota il telefono).
-  ro = new ResizeObserver(() => map?.resize())
+  ro = new ResizeObserver(() => {
+    map?.resize()
+    if (pronta.value && !vistaScelta) inquadraTutto(false)
+  })
   ro.observe(el.value!)
   map.on('style.load', () => {
     localizzaMappa()
@@ -212,6 +236,11 @@ watch(() => props.indiceFatto, aggiornaFatto)
 watch(() => props.posizione, () => { aggiornaMichele(); aggiornaFatto() })
 watch(() => [props.media, props.percorso] as const, aggiornaMedia)
 watch(stile, s => map?.setStyle(s))
+watch(esplora, on => {
+  if (!map) return
+  for (const h of [map.dragPan, map.scrollZoom, map.doubleClickZoom, map.keyboard]) (on ? h.enable() : h.disable())
+  if (on) { map.touchZoomRotate.enable(); map.touchZoomRotate.disableRotation() } else map.touchZoomRotate.disable()
+})
 watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 </script>
 
@@ -223,6 +252,15 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
         <span class="w-2 h-2 rounded-full bg-accent inline-block"></span> Segui Michele
       </button>
       <button type="button" class="azione" @click="inquadraTutto()">Tutto il percorso</button>
+      <button type="button" :class="['azione', esplora && 'attiva']" @click="esplora = !esplora"
+        :aria-pressed="esplora" :title="esplora ? 'Blocca la mappa per scorrere la pagina' : 'Sblocca per spostare e zoomare con le dita'">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="11" width="16" height="10" rx="2"/>
+          <path v-if="esplora" d="M8 11V7a4 4 0 0 1 7.5-2"/>
+          <path v-else d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        </svg>
+        {{ esplora ? 'Blocca' : 'Esplora' }}
+      </button>
     </div>
   </div>
 </template>
