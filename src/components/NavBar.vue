@@ -206,7 +206,8 @@ function navigateTo(path) {
 }
 @media (max-width: 640px) {
   .patrocini-strip-label { display: none; }
-  .patrocini-strip-inner { gap: 0.75rem; padding: 0 0.75rem; }
+  .patrocini-strip img { height: min(calc(var(--patrocini-h) - 0.7rem), 9.4vw); }
+  .patrocini-strip-inner { gap: clamp(0.4rem, 2.5vw, 0.75rem); padding: 0 clamp(0.4rem, 2.5vw, 0.75rem); }
 }
 .slide-enter-active, .slide-leave-active { transition: all 0.3s ease; }
 .slide-enter-from, .slide-leave-to { opacity: 0; transform: translateY(-10px); }
