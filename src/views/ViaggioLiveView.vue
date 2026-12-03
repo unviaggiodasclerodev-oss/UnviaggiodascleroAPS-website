@@ -10,7 +10,7 @@ const route = useRoute()
 const { isDark } = useDarkMode()
 // ?demo → il viaggio intero scorre in ~45 s, per vedere la pagina prima della partenza
 const demo = computed(() => 'demo' in route.query)
-const { percorso, posizione, media, fase, avanzamento, dataRiferimento } = useViaggioLive(demo)
+const { percorso, posizione, posizioneGps, traccia, media, fase, avanzamento, dataRiferimento } = useViaggioLive(demo)
 
 const mappa = ref<InstanceType<typeof MappaViaggio> | null>(null)
 const lightbox = ref<{ items: ViaggioMedia[]; start: number } | null>(null)
@@ -46,6 +46,14 @@ function tempoFa(iso: string) {
   if (h < 24) return `${h} ${h === 1 ? 'ora' : 'ore'} fa`
   return new Date(iso).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
+// Testo nel segnaposto di Michele. Dipende da dataRiferimento, che avanza ogni minuto.
+const etichettaMichele = computed(() => {
+  void dataRiferimento.value
+  if (demo.value) return ''
+  if (!posizione.value) return ''
+  if (posizione.value.stimata) return fase.value === 'prima' ? 'punto di partenza' : 'posizione stimata'
+  return 'aggiornata ' + tempoFa(posizione.value.registrata_at)
+})
 function formatData(d: string) {
   return new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
 }
@@ -77,6 +85,7 @@ function vaiATappa(lng: number, lat: number) {
     <section id="mappa-live" class="mappa-section">
       <MappaViaggio ref="mappa"
         :percorso="percorso" :posizione="posizione" :media="media" :dark="isDark"
+        :traccia="traccia" :etichetta="etichettaMichele"
         :indice-fatto="fase === 'prima' ? 0 : (avanzamento?.index ?? 0)"
         @apri-media="(items, start) => (lightbox = { items, start })" />
 
@@ -100,6 +109,12 @@ function vaiATappa(lng: number, lat: number) {
               Dal 15 febbraio al 30 maggio 2027 potrai seguire Michele in diretta, passo dopo passo,
               da Santa Maria di Leuca a Verona.
             </p>
+            <div v-if="posizioneGps && !demo" class="stato-righe mt-3">
+              <p>
+                <span class="tx3">Segnale GPS attivo</span>
+                <strong>aggiornato {{ tempoFa(posizioneGps.registrata_at) }}</strong>
+              </p>
+            </div>
           </template>
 
           <template v-else-if="avanzamento && percorso">

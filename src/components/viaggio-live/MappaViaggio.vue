@@ -12,6 +12,10 @@ const props = defineProps<{
   indiceFatto: number
   media: ViaggioMedia[]
   dark: boolean
+  /** traccia GPS reale recente [lng, lat] */
+  traccia?: [number, number][]
+  /** testo sotto "Michele" nel segnaposto, es. "aggiornata 5 min fa" */
+  etichetta?: string
 }>()
 const emit = defineEmits<{ apriMedia: [gruppo: ViaggioMedia[], indice: number] }>()
 
@@ -60,6 +64,7 @@ function aggiungiLayer() {
   if (!map.getSource('percorso')) {
     map.addSource('percorso', { type: 'geojson', data: lineaGeo(p.coordinate) })
     map.addSource('fatto', { type: 'geojson', data: lineaGeo(p.coordinate.slice(0, Math.max(2, props.indiceFatto + 1))) })
+    map.addSource('traccia', { type: 'geojson', data: lineaGeo(props.traccia ?? []) })
     map.addSource('tappe', {
       type: 'geojson',
       data: {
@@ -83,6 +88,13 @@ function aggiungiLayer() {
   map.addLayer({ id: 'percorso-fatto', type: 'line', source: 'fatto',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: { 'line-color': ACCENT, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 3, 10, 6] } })
+  // Traccia GPS reale (ultime 24 ore): scura e piena, sopra il percorso previsto
+  map.addLayer({ id: 'percorso-traccia-alone', type: 'line', source: 'traccia',
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 5, 12, 9] } })
+  map.addLayer({ id: 'percorso-traccia', type: 'line', source: 'traccia',
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': '#A8300C', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 3, 12, 5] } })
   map.addLayer({ id: 'tappe-punti', type: 'circle', source: 'tappe',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 4, 10, 7],
@@ -102,8 +114,16 @@ function aggiornaFatto() {
   const src = map?.getSource('fatto') as GeoJSONSource | undefined
   if (!src || !props.percorso) return
   const coords = props.percorso.coordinate.slice(0, Math.max(2, props.indiceFatto + 1))
-  if (props.posizione) coords.push([props.posizione.lng, props.posizione.lat])
+  // Prolunga fino a Michele solo se è davvero sul percorso (~5 km): se è altrove
+  // (es. un tracciamento di prova) non si disegna una retta attraverso l'Italia.
+  const p = props.posizione, ultimo = coords[coords.length - 1]
+  if (p && Math.hypot(p.lng - ultimo[0], p.lat - ultimo[1]) < 0.05) coords.push([p.lng, p.lat])
   src.setData(lineaGeo(coords))
+}
+
+function aggiornaTraccia() {
+  const src = map?.getSource('traccia') as GeoJSONSource | undefined
+  src?.setData(lineaGeo(props.traccia ?? []))
 }
 
 function aggiornaMichele() {
@@ -112,12 +132,17 @@ function aggiornaMichele() {
   if (!markerMichele) {
     const d = document.createElement('div')
     d.className = 'michele-marker'
-    d.innerHTML = '<span class="pulse"></span><span class="dot"><span class="core"></span></span>'
-    d.setAttribute('aria-label', 'Posizione di Michele')
+    d.innerHTML =
+      '<span class="pulse"></span><span class="dot"><span class="core"></span></span>' +
+      '<span class="tag"><strong>Michele</strong><small></small></span>'
     markerMichele = new maplibregl.Marker({ element: d }).setLngLat(ll).addTo(map)
   } else {
     markerMichele.setLngLat(ll)
   }
+  const d = markerMichele.getElement()
+  d.classList.toggle('stimata', props.posizione.stimata)
+  d.querySelector('small')!.textContent = props.etichetta ?? ''
+  d.setAttribute('aria-label', `Posizione di Michele${props.etichetta ? ', ' + props.etichetta : ''}`)
   // Non interrompere un'animazione in corso (es. lo zoom di "Segui Michele")
   if (seguendo.value && !map.isMoving()) map.jumpTo({ center: ll })
 }
@@ -213,6 +238,7 @@ onMounted(() => {
     localizzaMappa()
     aggiungiLayer()
     aggiornaFatto()
+    aggiornaTraccia()
     if (!pronta.value) { pronta.value = true; inquadraTutto(false) }
   })
   map.on('click', 'tappe-punti', e => {
@@ -233,6 +259,8 @@ watch(() => props.percorso, () => {
   else map.once('idle', disegna)
 })
 watch(() => props.indiceFatto, aggiornaFatto)
+watch(() => props.traccia, aggiornaTraccia)
+watch(() => props.etichetta, aggiornaMichele)
 watch(() => props.posizione, () => { aggiornaMichele(); aggiornaFatto() })
 watch(() => [props.media, props.percorso] as const, aggiornaMedia)
 watch(stile, s => map?.setStyle(s))
@@ -285,18 +313,35 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 .azione.attiva { background: #F05022; color: #fff; border-color: #F05022; }
 .azione.attiva span { background: #fff; }
 
-:deep(.michele-marker) { position: relative; width: 34px; height: 34px; }
+:deep(.michele-marker) { position: relative; width: 30px; height: 30px; z-index: 10; pointer-events: none; }
 :deep(.michele-marker .dot) {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  border-radius: 999px; background: #F05022; color: #fff; font-weight: 800; font-size: 14px;
-  border: 3px solid #fff; box-shadow: 0 4px 12px rgba(240,80,34,.5);
-  font-family: "Barlow Condensed", Barlow, sans-serif;
+  border-radius: 999px; background: #F05022;
+  border: 4px solid #fff; box-shadow: 0 0 0 2px #F05022, 0 6px 16px rgba(0,0,0,.35);
 }
-:deep(.michele-marker .core) { width: 10px; height: 10px; border-radius: 999px; background: #fff; }
+:deep(.michele-marker .core) { width: 8px; height: 8px; border-radius: 999px; background: #fff; }
 :deep(.michele-marker .pulse) {
-  position: absolute; inset: -10px; border-radius: 999px; background: rgba(240,80,34,.35);
-  animation: michele-pulse 2s ease-out infinite;
+  position: absolute; inset: -16px; border-radius: 999px; background: rgba(240,80,34,.4);
+  animation: michele-pulse 1.8s ease-out infinite;
 }
+/* Etichetta sopra il puntino: "Michele · aggiornata 5 min fa" */
+:deep(.michele-marker .tag) {
+  position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; white-space: nowrap;
+  background: #1C1917; color: #fff; border-radius: 10px; padding: 5px 10px 6px;
+  box-shadow: 0 6px 16px rgba(0,0,0,.3); line-height: 1.15;
+}
+:deep(.michele-marker .tag::after) {
+  content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: #1C1917;
+}
+:deep(.michele-marker .tag strong) { font-size: 13px; font-weight: 800; letter-spacing: .02em; }
+:deep(.michele-marker .tag small) { font-size: 10.5px; color: rgba(255,255,255,.7); font-weight: 600; }
+:deep(.michele-marker .tag small:empty) { display: none; }
+/* Posizione solo stimata (nessun GPS): niente "live", puntino più tenue */
+:deep(.michele-marker.stimata .pulse) { animation: none; opacity: 0; }
+:deep(.michele-marker.stimata .dot) { background: #fff; box-shadow: 0 0 0 2px #F05022, 0 6px 16px rgba(0,0,0,.25); }
+:deep(.michele-marker.stimata .core) { background: #F05022; }
 @keyframes michele-pulse {
   0% { transform: scale(.4); opacity: 1; }
   100% { transform: scale(1.3); opacity: 0; }

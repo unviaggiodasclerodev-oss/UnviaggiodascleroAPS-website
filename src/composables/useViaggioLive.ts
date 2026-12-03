@@ -125,6 +125,8 @@ export function coordMedia(m: ViaggioMedia, tappe: Tappa[]): [number, number] | 
 export function useViaggioLive(demo: Ref<boolean>) {
   const percorso = ref<Percorso | null>(null)
   const posizioneGps = ref<Posizione | null>(null)
+  /** Traccia GPS reale delle ultime 24 ore (già con il ritardo pubblico applicato dal database) */
+  const traccia = ref<[number, number][]>([])
   const media = ref<ViaggioMedia[]>([])
   const adesso = ref(new Date())
   const demoData = ref(new Date(PARTENZA))
@@ -177,6 +179,14 @@ export function useViaggioLive(demo: Ref<boolean>) {
     if (error) { erroreRete.value = true; return }
     erroreRete.value = false
     posizioneGps.value = data?.[0] ? { ...data[0], stimata: false } : null
+    if (posizioneGps.value) {
+      const da = new Date(Date.now() - 24 * 3600_000).toISOString()
+      const t = await supabase.from('viaggio_posizioni').select('lat, lng')
+        .gte('registrata_at', da).order('registrata_at', { ascending: true }).limit(1000)
+      traccia.value = (t.data ?? []).map(r => [r.lng, r.lat] as [number, number])
+    } else {
+      traccia.value = []
+    }
   }
 
   async function caricaMedia() {
@@ -225,5 +235,8 @@ export function useViaggioLive(demo: Ref<boolean>) {
     document.removeEventListener('visibilitychange', onVisibility)
   })
 
-  return { percorso, posizione, media, fase, avanzamento, dataRiferimento, erroreRete }
+  /** In demo la traccia reale non c'è: si usa solo la linea del percorso */
+  const tracciaVisibile = computed(() => (demo.value ? [] : traccia.value))
+
+  return { percorso, posizione, posizioneGps, traccia: tracciaVisibile, media, fase, avanzamento, dataRiferimento, erroreRete }
 }

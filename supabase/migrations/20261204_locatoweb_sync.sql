@@ -1,15 +1,25 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Viaggio Live 2027 — lettura automatica della posizione da LocaToWeb
--- Prerequisiti: 20261203_viaggio_live.sql eseguito, Edge Function
--- `viaggio-posizione` pubblicata con il segreto VIAGGIO_LIVE_TOKEN.
+-- Tutto in uno, nessun dato da sostituire: si incolla ed esegue così com'è.
+-- Si può rieseguire senza danni.
+-- Prerequisito: 20261203_viaggio_live.sql già eseguito.
+-- Poi: pubblicare la Edge Function `viaggio-posizione` (Verify JWT disattivato).
+-- Finché in /admin non c'è un link LocaToWeb, la lettura non fa nulla.
 -- ─────────────────────────────────────────────────────────────────────────────
 
--- 1. Numero del tracciamento LocaToWeb (quello in fondo al link
---    locatoweb.com/map/single/<numero>), modificabile da /admin → Viaggio Live.
+-- 1. Numero/link del tracciamento LocaToWeb, modificabile da /admin → Viaggio Live
 alter table public.viaggio_live_config add column if not exists locatoweb_track_id text;
 
--- 2. Ogni minuto Supabase chiama la Edge Function in modalità "sync".
---    Sostituisci IL-TUO-TOKEN con il valore di VIAGGIO_LIVE_TOKEN prima di eseguire.
+-- 2. Chiave segreta generata qui, leggibile solo dal server (nessuna policy = nessun
+--    accesso da browser, né pubblico né admin).
+create table if not exists public.viaggio_live_segreti (
+  id     int primary key default 1 check (id = 1),
+  token  text not null default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')
+);
+insert into public.viaggio_live_segreti (id) values (1) on conflict (id) do nothing;
+alter table public.viaggio_live_segreti enable row level security;
+
+-- 3. Ogni minuto Supabase chiede alla funzione di leggere LocaToWeb
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
@@ -22,10 +32,13 @@ select cron.schedule(
   $$
   select net.http_get(
     url := 'https://xgpzdobdalqkboupjhvj.supabase.co/functions/v1/viaggio-posizione?sync=locatoweb',
-    headers := jsonb_build_object('x-api-key', 'IL-TUO-TOKEN')
+    headers := jsonb_build_object('x-api-key', (select token from public.viaggio_live_segreti where id = 1))
   );
   $$
 );
 
--- Per fermarla (es. a viaggio finito):
---   select cron.unschedule('viaggio-locatoweb-sync');
+-- Utili:
+--   ultime letture:  select status_code, content::text, created from net._http_response order by created desc limit 5;
+--   fermare:         select cron.unschedule('viaggio-locatoweb-sync');
+--   vedere il token (per altre app che vogliono inviare posizioni):
+--                    select token from public.viaggio_live_segreti;
