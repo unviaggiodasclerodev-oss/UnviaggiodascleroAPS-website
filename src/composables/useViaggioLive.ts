@@ -41,6 +41,14 @@ export interface Posizione {
   registrata_at: string
   /** true quando non arriva dal GPS ma è stimata dal calendario delle tappe */
   stimata: boolean
+  // Dettagli compilati dal server (assenti nelle posizioni stimate o prima della migrazione)
+  altitudine?: number | null
+  velocita?: number | null
+  batteria?: number | null
+  comune?: string | null
+  provincia?: string | null
+  regione?: string | null
+  meteo?: { temperatura?: number; codice?: number; vento?: number; giorno?: boolean } | null
 }
 
 export const PARTENZA = new Date('2027-02-15T08:00:00+01:00')
@@ -172,13 +180,13 @@ export function useViaggioLive(demo: Ref<boolean>) {
     if (demo.value) return
     const { data, error } = await supabase
       .from('viaggio_posizioni')
-      .select('lat, lng, registrata_at')
+      .select('*') // con i dettagli (comune, regione, meteo…) se le colonne esistono
       .order('registrata_at', { ascending: false })
       .limit(1)
     // Tabella non ancora creata o rete assente: si resta sulla stima, senza rompere la pagina.
     if (error) { erroreRete.value = true; return }
     erroreRete.value = false
-    posizioneGps.value = data?.[0] ? { ...data[0], stimata: false } : null
+    posizioneGps.value = data?.[0] ? { ...(data[0] as Omit<Posizione, 'stimata'>), stimata: false } : null
     if (posizioneGps.value) {
       const da = new Date(Date.now() - 24 * 3600_000).toISOString()
       const t = await supabase.from('viaggio_posizioni').select('lat, lng')

@@ -28,7 +28,17 @@ Gestione contenuti: **/admin → Viaggio Live**.
      Se un giorno cambia, va aggiornata solo `syncLocatoweb()` nella funzione.
    - In alternativa, qualsiasi app può inviare la posizione direttamente a
      `.../functions/v1/bright-api?token=<TOKEN>&lat=..&lon=..`.
-4. **Sicurezza account admin** — chiunque sia autenticato è admin: in
+4. **Dettagli della posizione** — esegui `supabase/migrations/20261205_viaggio_dettagli.sql`
+   e ripubblica la funzione `bright-api` con il codice aggiornato. Da lì ogni posizione
+   ha comune, provincia, regione, altitudine, meteo (e velocità/batteria se l'app le manda).
+5. **OwnTracks (consigliato, più affidabile di LocaToWeb)** — app gratuita iOS/Android
+   che *invia* la posizione al sito, senza dipendere da LocaToWeb:
+   - Impostazioni → Connessione → Modalità **HTTP**
+   - URL: `https://xgpzdobdalqkboupjhvj.supabase.co/functions/v1/bright-api?token=<TOKEN>`
+     (TOKEN: `select token from public.viaggio_live_segreti;`)
+   - Identificazione: utente e dispositivo qualsiasi (es. `michele` / `iphone`)
+   - Monitoraggio: modalità **Move** durante il cammino (un punto ogni pochi minuti).
+6. **Sicurezza account admin** — chiunque sia autenticato è admin: in
    Supabase → Authentication → Providers verificare che le nuove registrazioni
    (sign-up) siano disattivate.
 

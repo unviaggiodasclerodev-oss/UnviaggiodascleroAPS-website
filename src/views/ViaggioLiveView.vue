@@ -38,6 +38,38 @@ const giorniAllaPartenza = computed(() =>
 const giornoDiViaggio = computed(() =>
   Math.floor((dataRiferimento.value.getTime() - PARTENZA.getTime()) / 86_400_000) + 1)
 
+// Codici meteo WMO (Open-Meteo) → descrizione e icona
+function meteoTesto(c?: number) {
+  if (c == null) return null
+  if (c === 0) return ['Sereno', '☀️']
+  if (c <= 2) return ['Poco nuvoloso', '🌤️']
+  if (c === 3) return ['Nuvoloso', '☁️']
+  if (c <= 48) return ['Nebbia', '🌫️']
+  if (c <= 57) return ['Pioviggine', '🌦️']
+  if (c <= 67) return ['Pioggia', '🌧️']
+  if (c <= 77) return ['Neve', '🌨️']
+  if (c <= 82) return ['Rovesci', '🌧️']
+  if (c <= 86) return ['Neve', '🌨️']
+  return ['Temporale', '⛈️']
+}
+/** Dettagli della posizione reale di Michele (solo con GPS, non in demo) */
+const dettagli = computed(() => {
+  const p = posizioneGps.value
+  if (!p || demo.value) return null
+  const luogo = p.comune ? `${p.comune}${p.provincia && p.provincia !== p.comune ? ` (${p.provincia})` : ''}` : null
+  const m = meteoTesto(p.meteo?.codice)
+  const righe = [
+    luogo && { k: 'Si trova a', v: luogo },
+    p.regione && { k: 'Regione', v: p.regione },
+    { k: 'Ultimo rilevamento', v: new Date(p.registrata_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ' · ' + tempoFa(p.registrata_at) },
+    p.altitudine != null && { k: 'Altitudine', v: `${Math.round(p.altitudine).toLocaleString('it-IT')} m` },
+    m && p.meteo?.temperatura != null && { k: 'Meteo', v: `${m[1]} ${m[0]}, ${Math.round(p.meteo.temperatura)}°C${p.meteo.vento != null ? ` · vento ${Math.round(p.meteo.vento)} km/h` : ''}` },
+    p.velocita != null && p.velocita >= 1 && { k: 'Velocità', v: `${p.velocita.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km/h` },
+    p.batteria != null && { k: 'Batteria telefono', v: `${p.batteria}%` },
+  ]
+  return righe.filter((r): r is { k: string; v: string } => !!r)
+})
+
 function tempoFa(iso: string) {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
   if (min < 1) return 'adesso'
@@ -52,7 +84,8 @@ const etichettaMichele = computed(() => {
   if (demo.value) return ''
   if (!posizione.value) return ''
   if (posizione.value.stimata) return fase.value === 'prima' ? 'punto di partenza' : 'posizione stimata'
-  return 'aggiornata ' + tempoFa(posizione.value.registrata_at)
+  const dove = posizione.value.comune ? posizione.value.comune + ' · ' : ''
+  return dove + 'aggiornata ' + tempoFa(posizione.value.registrata_at)
 })
 function formatData(d: string) {
   return new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -142,6 +175,13 @@ function vaiATappa(lng: number, lat: number) {
               </p>
             </div>
           </template>
+
+          <dl v-if="dettagli && dettagli.length > 1" class="dettagli">
+            <div v-for="d in dettagli" :key="d.k">
+              <dt>{{ d.k }}</dt>
+              <dd>{{ d.v }}</dd>
+            </div>
+          </dl>
         </div>
       </div>
     </section>
@@ -225,6 +265,14 @@ function vaiATappa(lng: number, lat: number) {
 .stato-righe { display: grid; gap: 0.5rem; font-size: 0.92rem; }
 .stato-righe p { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; color: var(--c-tx); }
 .stato-righe .tx3 { color: var(--c-tx3); }
+.dettagli {
+  margin-top: 1.25rem; padding-top: 1rem;
+  border-top: 1px solid var(--c-line);
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem 1.25rem;
+}
+@media (min-width: 768px) { .dettagli { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.dettagli dt { font-size: 0.7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-tx3); }
+.dettagli dd { margin: 0.15rem 0 0; font-size: 0.95rem; font-weight: 600; color: var(--c-tx); }
 
 /* Tappe: scorrono in orizzontale su mobile, griglia su schermi larghi */
 .tappe {
