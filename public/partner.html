@@ -114,53 +114,32 @@
       margin: 0 0 2.5rem;
     }
 
-    /* One logo at a time, centered, crossfading in/out on a shared timeline —
-       every item uses the identical keyframes but a staggered animation-delay,
-       so exactly one is in its "visible" window at any moment. */
-    .showcase {
-      position: relative;
-      width: 100%;
-      height: 11rem;
-      max-width: 28rem;
-      margin: 0 auto 3.5rem;
+    /* Tutti i loghi in fila e sempre visibili; la riga va a capo
+       da sola quando se ne aggiungono altri. */
+    .patrocini-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2.5rem 4rem;
+      margin: 0 auto 4rem;
     }
-    .showcase a {
-      position: absolute;
-      inset: 0;
+    .patrocini-row a {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 0.6rem;
+      gap: 0.5rem;
       text-decoration: none;
-      opacity: 0;
-      pointer-events: none;
-      animation-name: showcase-fade;
-      animation-duration: 9.0s;
-      animation-timing-function: ease-in-out;
-      animation-iteration-count: infinite;
-      animation-fill-mode: both;
+      transition: transform 0.2s ease;
     }
-    /* opacity interpolates smoothly across every stop below; pointer-events
-       is a discrete property (flips once, at the midpoint of the interval
-       it's defined over) so give it its own tight interval right at the
-       peak — that's harmless, unlike doing the same trick with opacity or
-       visibility, which would make the fade itself pop instead of smoothly
-       blend (that was a real bug here: an earlier version animated
-       visibility alongside opacity in the same stops, so every item stayed
-       hidden through the first half of its own fade-in and vanished before
-       its fade-out visually finished). */
-    @keyframes showcase-fade {
-      0%, 33.33%, 100% { opacity: 0; pointer-events: none; }
-      6.67%, 26.66% { opacity: 1; pointer-events: auto; }
-    }
-    .showcase img {
-      height: calc(6.5rem * var(--scale, 1));
-      max-width: 100%;
+    .patrocini-row a:hover { transform: translateY(-2px); }
+    .patrocini-row img {
+      height: calc(5.5rem * var(--scale, 1));
+      max-width: 16rem;
       width: auto;
       object-fit: contain;
     }
-    .showcase span {
+    .patrocini-row span {
       font-size: 0.8rem;
       font-weight: 600;
       color: var(--tx3);
@@ -183,8 +162,8 @@
       h1 { margin-bottom: 0.65rem; }
       .intro { margin-bottom: 1.5rem; }
       .group-title { margin-bottom: 1.25rem; }
-      .showcase { height: 8rem; max-width: 20rem; margin-bottom: 1.75rem; }
-      .showcase img { height: calc(4.5rem * var(--scale, 1)); }
+      .patrocini-row { gap: 1.75rem 2.25rem; margin-bottom: 2.25rem; }
+      .patrocini-row img { height: calc(3.75rem * var(--scale, 1)); max-width: 10rem; }
       .back-link-wrap { margin-top: 0; }
     }
 
@@ -258,14 +237,14 @@
 
     <h2 class="group-title">Partner indipendenti</h2>
 
-    <div class="showcase">
-      <a href="https://www.eliocartotecnica.it/" target="_blank" rel="noopener" aria-label="Eliocartotecnica" style="animation-delay: 0.0s;">
+    <div class="patrocini-row">
+      <a href="https://www.eliocartotecnica.it/" target="_blank" rel="noopener" aria-label="Eliocartotecnica">
         <img src="/partner/eliocartotecnica.png" alt="Eliocartotecnica" />
       </a>
-      <a href="https://www.costaautomobili.it/" target="_blank" rel="noopener" aria-label="Costa Automobili" style="animation-delay: 3.0s;">
+      <a href="https://www.costaautomobili.it/" target="_blank" rel="noopener" aria-label="Costa Automobili">
         <img src="/partner/costa-automobili.png" alt="Costa Automobili" />
       </a>
-      <a href="https://www.taopatch.com" target="_blank" rel="noopener" aria-label="TaoPatch" style="animation-delay: 6.0s;">
+      <a href="https://www.taopatch.com" target="_blank" rel="noopener" aria-label="TaoPatch">
         <img src="/partner/taopatch.png" alt="TaoPatch" />
       </a>
     </div>
