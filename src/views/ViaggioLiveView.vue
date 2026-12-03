@@ -62,6 +62,7 @@ const dettagli = computed(() => {
     luogo && { k: 'Si trova a', v: luogo },
     p.regione && { k: 'Regione', v: p.regione },
     { k: 'Ultimo rilevamento', v: new Date(p.registrata_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ' · ' + tempoFa(p.registrata_at) },
+    { k: 'Coordinate', v: `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` },
     p.altitudine != null && { k: 'Altitudine', v: `${Math.round(p.altitudine).toLocaleString('it-IT')} m` },
     m && p.meteo?.temperatura != null && { k: 'Meteo', v: `${m[1]} ${m[0]}, ${Math.round(p.meteo.temperatura)}°C${p.meteo.vento != null ? ` · vento ${Math.round(p.meteo.vento)} km/h` : ''}` },
     p.velocita != null && p.velocita >= 1 && { k: 'Velocità', v: `${p.velocita.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km/h` },
@@ -215,6 +216,20 @@ const periodoAttivo = ref<number | null>(null)
 
 function mediaDelGiorno(g: Giornata) {
   return media.value.filter(m => m.giorno === g.giorno)
+}
+
+const tappaScelta = ref<number | null>(null)
+const tappaDettaglio = computed(() => {
+  const p = percorso.value
+  if (!p || tappaScelta.value == null) return null
+  const i = p.tappe.findIndex(t => t.id === tappaScelta.value)
+  if (i < 0) return null
+  const t = p.tappe[i], prima = i > 0 ? p.tappe[i - 1] : null
+  return { t, prima, km: prima ? t.km - prima.km : 0 }
+})
+function scegliTappa(t: { id: number; lng: number; lat: number }) {
+  tappaScelta.value = tappaScelta.value === t.id ? null : t.id
+  vaiATappa(t.lng, t.lat)
 }
 
 function vaiATappa(lng: number, lat: number) {
@@ -404,14 +419,30 @@ function vaiATappa(lng: number, lat: number) {
       </div>
       <ol class="tappe">
         <li v-for="t in percorso.tappe" :key="t.id">
-          <button type="button" :class="['tappa', stato(t)]" @click="vaiATappa(t.lng, t.lat)">
+          <button type="button" :class="['tappa', stato(t), tappaScelta === t.id && 'scelta']" :aria-expanded="tappaScelta === t.id" @click="scegliTappa(t)">
             <span class="n">{{ t.id }}</span>
             <span class="data">{{ formatData(t.data) }}</span>
             <span class="nome">{{ t.nome }}</span>
-            <span class="km">km {{ Math.round(t.km) }}</span>
+            <span class="km">km {{ Math.round(t.km) }}<template v-if="t.comuni?.length && t.id > 1"> · {{ t.comuni.length }} comuni</template></span>
           </button>
         </li>
       </ol>
+      <div v-if="tappaDettaglio" class="section-pad">
+        <div class="tappa-dettaglio">
+          <p class="eyebrow">Tappa {{ tappaDettaglio.t.id }} · {{ formatData(tappaDettaglio.t.data) }}</p>
+          <p class="text-xl md:text-2xl font-bold tx">
+            <template v-if="tappaDettaglio.prima">{{ tappaDettaglio.prima.nome }} → </template>{{ tappaDettaglio.t.nome }}
+            <span v-if="tappaDettaglio.km" class="tx3 text-base font-normal"> · {{ fmtKm(tappaDettaglio.km) }} km</span>
+          </p>
+          <p v-if="tappaDettaglio.t.regioni?.length" class="tx3 text-sm mt-1">{{ tappaDettaglio.t.regioni.join(' → ') }}</p>
+          <p v-if="tappaDettaglio.t.comuni?.length" class="comuni-tappa">
+            <span class="tx3">{{ tappaDettaglio.prima ? `Comuni attraversati (${tappaDettaglio.t.comuni.length})` : 'Comune' }}:</span>
+            {{ tappaDettaglio.t.comuni.join(' · ') }}
+          </p>
+          <p class="tx3 text-xs mt-2">Dal percorso previsto: durante il cammino il diario mostrerà i comuni toccati davvero.</p>
+          <button type="button" class="azione-giornata secondaria mt-3" @click="tappaScelta = null">Chiudi</button>
+        </div>
+      </div>
     </section>
 
     <!-- ── Foto e video ───────────────────────────────────────────────── -->
@@ -558,6 +589,12 @@ function vaiATappa(lng: number, lat: number) {
 }
 .azione-giornata.secondaria { background: transparent; color: var(--c-tx); border: 1px solid var(--c-line); }
 .azione-giornata:disabled { opacity: .6; cursor: default; }
+
+.tappa-dettaglio {
+  margin-top: 0.75rem; border: 1px solid var(--c-line); border-radius: 1.1rem; padding: 1rem 1.1rem;
+}
+.comuni-tappa { margin-top: 0.6rem; font-size: 0.9rem; line-height: 1.6; color: var(--c-tx); }
+.tappa.scelta { border-color: #F05022; box-shadow: 0 0 0 1px #F05022; }
 
 .dettagli {
   margin-top: 1.25rem; padding-top: 1rem;

@@ -10,6 +10,9 @@ export interface Tappa {
   lat: number
   lng: number
   km: number
+  /** comuni attraversati dal percorso previsto per arrivare a questa tappa (confini ISTAT) */
+  comuni?: string[]
+  regioni?: string[]
 }
 
 export interface Percorso {

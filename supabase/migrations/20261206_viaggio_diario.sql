@@ -56,7 +56,8 @@ create policy "posizioni pubbliche con ritardo" on public.viaggio_posizioni
 -- 2. DIARIO GIORNALIERO ───────────────────────────────────────────────────────
 -- Una riga per giorno (ora italiana) con almeno 300 m percorsi a piedi.
 -- Prima del 15/02/2027 = allenamento, dal 15/02 al 30/05/2027 = cammino.
--- Contano solo i tratti "a piedi": velocità ≤ 12 km/h (esclude auto/treno), pause ≤ 3 h,
+-- Contano solo i tratti "a piedi": velocità tra 1 e 12 km/h (sotto = fermo / GPS che oscilla,
+-- sopra = auto/treno), pause ≤ 3 h,
 -- spostamenti > 30 m (esclude il rumore del GPS da fermo).
 create or replace function public.viaggio_diario()
 returns table (
@@ -90,7 +91,7 @@ language sql stable security definer set search_path = public as $$
     from s
   ),
   ok0 as (
-    select seg.*, (plat is not null and d_km > 0.03 and d_h > 0 and d_h <= 3 and d_km / d_h <= 12) as a_piedi
+    select seg.*, (plat is not null and d_km > 0.03 and d_h > 0 and d_h <= 3 and d_km / d_h between 1 and 12) as a_piedi
     from seg
   ),
   -- un punto "fa parte del cammino" se ci arriva o ne riparte a piedi (comuni, regioni, quote)

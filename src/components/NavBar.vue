@@ -47,9 +47,11 @@ function navigateTo(path) {
 
 <template>
   <header :class="[
-    'fixed top-0 left-0 right-0 z-50 transition-all duration-500',
+    // sfondo pieno (non semitrasparente): su iPhone la sfocatura non funziona sopra mappe e video,
+    // che si vedrebbero scorrere sotto il menu; translateZ tiene l'header su un livello suo (niente tremolii)
+    'fixed top-0 left-0 right-0 z-50 transition-all duration-500 [transform:translateZ(0)]',
     hasSolidHeader
-      ? (isDark ? 'bg-stone-900/95 backdrop-blur-md border-b border-white/10' : 'bg-white/95 backdrop-blur-md border-b border-stone-200')
+      ? (isDark ? 'bg-stone-900 border-b border-white/10' : 'bg-white border-b border-stone-200')
       : 'bg-transparent'
   ]">
     <!-- Patrocini: riga bianca sempre visibile, in tutti i temi -->
