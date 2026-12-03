@@ -20,8 +20,10 @@
 // timestamp: ISO 8601, oppure secondi/millisecondi Unix. Se manca: adesso.
 // Campi facoltativi: alt/altitude (m), vel/speed (km/h), batt/battery (%).
 //
-// A ogni nuova posizione la funzione aggiunge da sola comune, provincia, regione
-// (OpenStreetMap Nominatim), meteo e altitudine del terreno se il telefono non la manda (Open-Meteo).
+// A ogni nuova posizione la funzione aggiunge da sola comune, provincia, regione (dai confini
+// comunali ISTAT pubblicati sul sito: /viaggio-live/comuni.topo.json, nessun servizio esterno),
+// meteo e altitudine del terreno se il telefono non la manda (Open-Meteo).
+// Compila anche, poco alla volta, i punti già salvati senza comune.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -78,37 +80,88 @@ function distKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }
   return Math.hypot((a.lng - b.lng) * k, a.lat - b.lat) * 111.2
 }
 
+// ── Comune dalle coordinate (confini ISTAT, calcolo esatto "punto dentro il confine") ──
+const URL_COMUNI = 'https://unviaggiodascleroaps.org/viaggio-live/comuni.topo.json'
+type Topo = {
+  arcs: number[][][]
+  transform: { scale: [number, number]; translate: [number, number] }
+  objects: { comuni: { geometries: { type: string; arcs: number[][] | number[][][]; properties: (string | number)[] }[] } }
+  province: string[]; regioni: string[]
+}
+let comuniTopo: Promise<Topo | null> | null = null
+function caricaComuni() {
+  comuniTopo ??= fetch(URL_COMUNI, { signal: AbortSignal.timeout(15000) })
+    .then(r => (r.ok ? r.json() as Promise<Topo> : null))
+    .catch(() => { comuniTopo = null; return null })
+  return comuniTopo
+}
+const arcoCache = new Map<number, [number, number][]>()
+function arco(t: Topo, i: number): [number, number][] {
+  const k = i < 0 ? ~i : i
+  let a = arcoCache.get(k)
+  if (!a) {
+    let x = 0, y = 0
+    const [sx, sy] = t.transform.scale, [tx, ty] = t.transform.translate
+    a = t.arcs[k].map(([dx, dy]) => { x += dx; y += dy; return [x * sx + tx, y * sy + ty] as [number, number] })
+    arcoCache.set(k, a)
+  }
+  return i < 0 ? [...a].reverse() : a
+}
+function anello(t: Topo, archi: number[]) {
+  const out: [number, number][] = []
+  archi.forEach((i, n) => { const a = arco(t, i); out.push(...(n ? a.slice(1) : a)) })
+  return out
+}
+function dentro(x: number, y: number, r: [number, number][]) {
+  let c = false
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j]
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c
+  }
+  return c
+}
+async function luogoDaCoordinate(lat: number, lng: number) {
+  const t = await caricaComuni()
+  if (!t) return null
+  let vicino: { d: number; p: (string | number)[] } | null = null
+  for (const g of t.objects.comuni.geometries) {
+    const [, , , o, s, e, n] = g.properties as number[]
+    // fuori dal riquadro: si scarta subito, ricordando il più vicino (per i punti in mare/sulla costa)
+    if (lng < o || lng > e || lat < s || lat > n) {
+      const d = Math.hypot(Math.max(o - lng, 0, lng - e), Math.max(s - lat, 0, lat - n))
+      if (!vicino || d < vicino.d) vicino = { d, p: g.properties }
+      continue
+    }
+    const poligoni = (g.type === 'Polygon' ? [g.arcs] : g.arcs) as number[][][]
+    for (const pl of poligoni) {
+      if (dentro(lng, lat, anello(t, pl[0])) && !pl.slice(1).some(h => dentro(lng, lat, anello(t, h)))) {
+        return { comune: String(g.properties[0]), provincia: t.province[g.properties[1] as number], regione: t.regioni[g.properties[2] as number] }
+      }
+    }
+    vicino = { d: 0, p: g.properties }
+  }
+  // non dentro nessun confine (es. pochi metri in mare): il comune più vicino, se entro ~2 km
+  if (vicino && vicino.d < 0.02) return { comune: String(vicino.p[0]), provincia: t.province[vicino.p[1] as number], regione: t.regioni[vicino.p[2] as number] }
+  return null
+}
+
 /** Comune/provincia/regione, meteo e quota del terreno. Mai bloccante: se un servizio non risponde, resta vuoto. */
 async function dettagli(lat: number, lng: number, prev: Precedente): Promise<Dettagli> {
   const out: Dettagli = {}
-  // Se Michele è ancora vicino all'ultimo punto (meno di 300 m, meno di 15 minuti) si riusano i dati.
   const vicino = prev && distKm(prev, { lat, lng }) < 0.3 && Date.now() - new Date(prev.registrata_at).getTime() < 15 * 60_000
-  if (vicino && prev?.regione) { out.comune = prev.comune; out.provincia = prev.provincia; out.regione = prev.regione }
+  const luogo = await luogoDaCoordinate(lat, lng).catch(() => null)
+  if (luogo) Object.assign(out, luogo)
   else {
+    // riserva (solo se i confini non si caricano): servizi esterni basati su OpenStreetMap
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=10&accept-language=it`, {
-        headers: { 'User-Agent': 'UnViaggioDaSclero-ViaggioLive/1.0 (+https://unviaggiodascleroaps.org)' },
-        signal: AbortSignal.timeout(6000),
-      })
+      const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`, { signal: AbortSignal.timeout(6000) })
       if (r.ok) {
-        const a = ((await r.json()) as { address?: Record<string, string> }).address ?? {}
-        out.comune = a.city ?? a.town ?? a.village ?? a.municipality ?? a.hamlet ?? null
-        out.provincia = (a.county ?? a.province ?? null)?.replace(/^Provincia (di |dell'|del )?/i, '') ?? null
-        out.regione = a.state ?? a.region ?? null
+        const p = ((await r.json()) as { features?: { properties?: Record<string, string> }[] }).features?.[0]?.properties ?? {}
+        out.comune = p.city ?? p.town ?? p.village ?? p.district ?? null
+        out.provincia = p.county ?? null
+        out.regione = p.state ?? null
       }
-    } catch { /* si prova Photon */ }
-    // Riserva: Photon (komoot, dati OpenStreetMap) — Nominatim spesso rifiuta i server condivisi
-    if (!out.regione) {
-      try {
-        const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`, { signal: AbortSignal.timeout(6000) })
-        if (r.ok) {
-          const p = ((await r.json()) as { features?: { properties?: Record<string, string> }[] }).features?.[0]?.properties ?? {}
-          out.comune = p.city ?? p.town ?? p.village ?? p.district ?? null
-          out.provincia = p.county ?? null
-          out.regione = p.state ?? null
-        }
-      } catch { /* riprova alla prossima posizione */ }
-    }
+    } catch { /* riprova alla prossima posizione */ }
   }
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_min,temperature_2m_max,precipitation_sum&forecast_days=1&timezone=auto`, {
@@ -152,6 +205,20 @@ async function salva(rows: Record<string, unknown>[], prev: Precedente) {
     ;({ error } = await supabase.from('viaggio_posizioni').insert(base))
   }
   return error
+}
+
+/** Compila comune/provincia/regione dei punti già salvati che non li hanno (al massimo 50 per volta). */
+async function completaVecchiPunti() {
+  try {
+    const { data, error } = await supabase.from('viaggio_posizioni').select('id, lat, lng')
+      .is('comune', null).order('registrata_at', { ascending: false }).limit(50)
+    if (error || !data?.length) return
+    for (const r of data) {
+      const l = await luogoDaCoordinate(r.lat, r.lng)
+      // anche se non trovato si scrive una stringa vuota, per non riprovarlo all'infinito
+      await supabase.from('viaggio_posizioni').update(l ?? { comune: '' }).eq('id', r.id)
+    }
+  } catch { /* si riprova alla prossima chiamata */ }
 }
 
 /** Il token può stare nel segreto della funzione o (default) nella tabella privata viaggio_live_segreti. */
@@ -217,7 +284,11 @@ Deno.serve(async (req) => {
   if (!(await tokenValido(given))) return new Response('unauthorized', { status: 401 })
 
   // Modalità "sync": legge l'ultima posizione da LocaToWeb (chiamata ogni minuto da pg_cron)
-  if (url.searchParams.get('sync') === 'locatoweb') return syncLocatoweb()
+  if (url.searchParams.get('sync') === 'locatoweb') {
+    const res = await syncLocatoweb()
+    await completaVecchiPunti()
+    return res
+  }
 
   let raws: Raw[] = []
   if (req.method === 'GET') {
@@ -247,6 +318,7 @@ Deno.serve(async (req) => {
 
   const error = await salva(rows, await ultimaPosizione())
   if (error) return new Response(error.message, { status: 500 })
+  await completaVecchiPunti()
 
   return owntracks ? Response.json([]) : Response.json({ ok: true, salvate: rows.length })
 })
