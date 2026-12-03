@@ -26,6 +26,9 @@ const seguendo = ref(false)
 // Bloccata di default: trascinare con il dito (o la rotella) fa scorrere la pagina, non la mappa.
 // Zoom +/−, "Segui Michele", tocchi su tappe e foto funzionano comunque.
 const esplora = ref(false)
+// Computer (mouse): mappa sempre utilizzabile, zoom con Cmd/Ctrl + rotellina così la pagina scorre.
+// Touch: mappa bloccata finché non si preme "Esplora", per scorrere la pagina con il dito.
+const desktop = window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)').matches
 // true quando l'utente ha scelto una vista (tappa, Segui Michele, esplorazione):
 // in quel caso un ridimensionamento non deve rimettere tutta l'Italia.
 let vistaScelta = false
@@ -292,15 +295,20 @@ onMounted(async () => {
     center: [12.5, 42.5],
     zoom: 4.6,
     attributionControl: { compact: true },
-    cooperativeGestures: false,
+    cooperativeGestures: desktop,
+    locale: {
+      'CooperativeGesturesHandler.WindowsHelpText': 'Tieni premuto Ctrl e usa la rotellina per zoomare',
+      'CooperativeGesturesHandler.MacHelpText': 'Tieni premuto ⌘ e usa la rotellina per zoomare',
+      'CooperativeGesturesHandler.MobileHelpText': 'Usa due dita per spostare la mappa',
+    },
     dragRotate: false,
     pitchWithRotate: false,
     maxBounds: LIMITI_ITALIA,
-    dragPan: false,
-    scrollZoom: false,
+    dragPan: desktop,
+    scrollZoom: desktop,
     touchZoomRotate: false,
-    doubleClickZoom: false,
-    keyboard: false,
+    doubleClickZoom: desktop,
+    keyboard: desktop,
   })
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.on('dragstart', () => { seguendo.value = false; vistaScelta = true })
@@ -370,7 +378,7 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
         <span class="w-2 h-2 rounded-full bg-accent inline-block"></span> Segui Michele
       </button>
       <button type="button" class="azione" @click="inquadraTutto()">Tutto il percorso</button>
-      <button type="button" :class="['azione', esplora && 'attiva']" @click="esplora = !esplora"
+      <button v-if="!desktop" type="button" :class="['azione', esplora && 'attiva']" @click="esplora = !esplora"
         :aria-pressed="esplora" :title="esplora ? 'Blocca la mappa per scorrere la pagina' : 'Sblocca per spostare e zoomare con le dita'">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="4" y="11" width="16" height="10" rx="2"/>
