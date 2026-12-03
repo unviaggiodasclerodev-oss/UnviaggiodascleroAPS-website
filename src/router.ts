@@ -40,8 +40,13 @@ const routes: RouteRecordRaw[] = [
   // Press kit — intentionally not linked from nav/footer/sitemap, see noindex handling below
   { path: '/stampa',         name: 'stampa',          component: StampaView,        meta: { title: 'Area Stampa - Un Viaggio da Sclero APS', noindex: true } },
 
+  // Viaggio Live 2027 — ancora latente: non linkata, noindex, raggiungibile solo digitando l'URL.
+  // Caricata a parte, così la libreria della mappa non pesa sul resto del sito.
+  { path: '/viaggiolive2027', name: 'viaggio-live', component: () => import('./views/ViaggioLiveView.vue'),
+    meta: { title: 'Viaggio Live 2027 - Un Viaggio da Sclero APS', noindex: true } },
+
   // Admin — requires authenticated session
-  { path: '/admin',          name: 'admin',            component: AdminView,         meta: { title: 'Admin - sclHEROES', requiresAuth: true } },
+  { path: '/admin',          name: 'admin',            component: AdminView,         meta: { title: 'Admin - Un Viaggio da Sclero', requiresAuth: true } },
   { path: '/admin/login',    name: 'admin-login',      component: AdminLoginView,    meta: { title: 'Admin Login' } },
 ]
 

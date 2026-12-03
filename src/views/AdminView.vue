@@ -4,6 +4,9 @@ import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { useAdminSubmissions } from '../composables/useAdminSubmissions'
 import type { SubmissionStatus } from '../composables/useAdminSubmissions'
+import AdminViaggioLive from '../components/viaggio-live/AdminViaggioLive.vue'
+
+const sezione = ref<'sclheroes' | 'viaggio'>(new URLSearchParams(location.search).get('sezione') === 'viaggio' ? 'viaggio' : 'sclheroes')
 
 const router = useRouter()
 const { signOut } = useAuth()
@@ -91,10 +94,18 @@ onMounted(fetchAll)
   <div class="min-h-screen bg-stone-100 dark:bg-stone-900">
 
     <!-- Top bar -->
-    <header class="bg-white dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 px-6 py-4 flex items-center justify-between">
+    <header class="bg-white dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <img src="/logo.png" alt="Admin" class="h-8 w-auto object-contain" />
-        <span class="font-bold tx text-sm">sclHEROES — Admin</span>
+        <span class="font-bold tx text-sm hidden sm:inline">Admin</span>
+        <div class="flex gap-1 bg-stone-100 dark:bg-stone-900 rounded-full p-1">
+          <button v-for="t in ([{ k: 'sclheroes', l: 'sclHEROES' }, { k: 'viaggio', l: 'Viaggio Live' }] as const)" :key="t.k"
+            @click="sezione = t.k"
+            :class="['px-3 py-1.5 rounded-full text-xs font-semibold transition-all',
+              sezione === t.k ? 'bg-accent text-white' : 'tx2 hover:text-accent']">
+            {{ t.l }}
+          </button>
+        </div>
       </div>
       <button @click="handleLogout" class="text-sm tx3 hover:text-accent transition-colors flex items-center gap-1.5">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -104,7 +115,11 @@ onMounted(fetchAll)
       </button>
     </header>
 
-    <main class="max-w-5xl mx-auto px-4 py-8">
+    <main v-if="sezione === 'viaggio'" class="max-w-5xl mx-auto px-4 py-8">
+      <AdminViaggioLive />
+    </main>
+
+    <main v-else class="max-w-5xl mx-auto px-4 py-8">
 
       <!-- Filter tabs -->
       <div class="flex gap-2 mb-6 flex-wrap">

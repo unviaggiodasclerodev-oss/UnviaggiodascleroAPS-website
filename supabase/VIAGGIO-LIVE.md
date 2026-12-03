@@ -1,0 +1,38 @@
+# Viaggio Live 2027
+
+Pagina nascosta: **/viaggiolive2027** (noindex, non linkata).
+Anteprima animata dell'intero viaggio: **/viaggiolive2027?demo**.
+Gestione contenuti: **/admin → Viaggio Live**.
+
+## Attivazione (una volta sola)
+
+1. **Database e storage** — Supabase → SQL Editor → incolla ed esegui
+   `supabase/migrations/20261203_viaggio_live.sql`.
+   Crea le tabelle `viaggio_live_config`, `viaggio_posizioni`, `viaggio_media`
+   e il bucket pubblico `viaggio-media` (50 MB per file).
+2. **Ricezione posizione** — con la Supabase CLI:
+   ```sh
+   supabase secrets set VIAGGIO_LIVE_TOKEN=<stringa lunga e casuale>
+   supabase functions deploy viaggio-posizione --no-verify-jwt
+   ```
+3. **LocaToWeb** — l'app deve inviare la posizione a
+   `https://<progetto>.supabase.co/functions/v1/viaggio-posizione?token=<TOKEN>&lat=..&lon=..&timestamp=..`
+   (oppure POST JSON). Se LocaToWeb non può inviare (push) ma espone solo la
+   sua pagina/feed, si aggiunge un piccolo job che la legge ogni minuto e la
+   gira alla stessa tabella: il resto del sito non cambia.
+4. **Sicurezza account admin** — chiunque sia autenticato è admin: in
+   Supabase → Authentication → Providers verificare che le nuove registrazioni
+   (sign-up) siano disattivate.
+
+## Come funziona
+
+- **Percorso**: `public/viaggio-live/percorso.json` — linea a piedi Santa Maria
+  di Leuca → Verona calcolata con OSRM (profilo pedonale OpenStreetMap) passando
+  per le 15 tappe, + tappe con data e km. Con il tracciato GPX reale si
+  rigenera questo file.
+- **Posizione pubblica**: mostrata con il ritardo impostato in admin (default
+  30 min, regola applicata dal database, non dal browser). Senza segnale GPS
+  la pagina mostra la posizione *stimata* dal calendario delle tappe.
+- **Foto/video**: collocati su una tappa oppure "dove era Michele quel giorno"
+  (ultima posizione GPS del giorno, altrimenti il punto previsto dal programma).
+  Le foto vengono ridotte nel browser prima del caricamento (2000 px + miniatura).
