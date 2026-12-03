@@ -25,3 +25,6 @@ dist-ssr
 
 # Asset source folder (heavy originals, not needed in repo)
 Per sito/
+
+# file temporanei di TypeScript
+*.tsbuildinfo
