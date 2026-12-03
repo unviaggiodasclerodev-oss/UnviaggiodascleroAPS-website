@@ -10,6 +10,8 @@ const app = createApp(App)
 function mostraErrore(e: unknown) {
   if (!location.pathname.startsWith('/viaggiolive')) return
   const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e)
+  // avviso innocuo dei browser, non un errore della pagina
+  if (/ResizeObserver loop/i.test(msg)) return
   let box = document.getElementById('errore-viaggio-live')
   if (!box) {
     box = document.createElement('pre')

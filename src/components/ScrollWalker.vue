@@ -2,7 +2,27 @@
 // Indicatore di lettura: Michele (testa vera, corpo da escursionista con zaino e bastoncino)
 // cammina lungo un sentiero tratteggiato sotto l'header, da sinistra (inizio pagina)
 // a destra (fine pagina). Muove le gambe solo mentre si scorre; scorrendo verso l'alto si gira.
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+
+// uscita = true (es. menu mobile aperto): Michele cammina fino al bordo destro e poi si dissolve
+const props = defineProps({ uscita: { type: Boolean, default: false } })
+const fase = ref('') // '' | 'esce' (cammina verso il bordo) | 'uscito' (dissolto)
+let timerUscita = 0
+watch(() => props.uscita, on => {
+  clearTimeout(timerUscita)
+  if (on) {
+    indietro.value = false
+    fase.value = 'esce'
+    // durata proporzionale alla strada che manca, così il passo resta lo stesso
+    const ms = Math.max(350, (1 - progresso.value) * 1600)
+    durataUscita.value = ms
+    timerUscita = window.setTimeout(() => { fase.value = 'uscito' }, ms)
+  } else {
+    fase.value = ''
+    aggiorna()
+  }
+})
+const durataUscita = ref(1600)
 
 const progresso = ref(0)      // 0–1
 const cammina = ref(false)
@@ -10,7 +30,7 @@ const indietro = ref(false)
 const visibile = ref(false)   // solo se la pagina scorre davvero
 
 // Fermo all'inizio o alla fine della pagina: l'omino sparisce (ricompare appena si scorre)
-const aiBordi = computed(() => !cammina.value && (progresso.value <= 0.002 || progresso.value >= 0.998))
+const aiBordi = computed(() => !fase.value && !cammina.value && (progresso.value <= 0.002 || progresso.value >= 0.998))
 
 let ultimoY = 0
 let timer = 0
@@ -22,7 +42,7 @@ function aggiorna() {
   const max = document.documentElement.scrollHeight - window.innerHeight
   visibile.value = max > 200
   progresso.value = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0
-  if (Math.abs(y - ultimoY) > 1) {
+  if (Math.abs(y - ultimoY) > 1 && !fase.value) {
     indietro.value = y < ultimoY
     cammina.value = true
     clearTimeout(timer)
@@ -46,14 +66,17 @@ onUnmounted(() => {
   ro?.disconnect()
   cancelAnimationFrame(raf)
   clearTimeout(timer)
+  clearTimeout(timerUscita)
 })
 </script>
 
 <template>
   <div v-show="visibile" class="sentiero" aria-hidden="true">
     <div class="fatto" :style="{ width: `calc(${progresso} * (100% - var(--omino-w)) + var(--omino-w) / 2)` }" />
-    <div :class="['omino', cammina && 'cammina', indietro && 'indietro', aiBordi && 'nascosto']"
-      :style="{ left: `calc(${progresso} * (100% - var(--omino-w)))` }">
+    <div :class="['omino', (cammina || fase === 'esce') && 'cammina', indietro && 'indietro', (aiBordi || fase === 'uscito') && 'nascosto', fase && 'in-uscita']"
+      :style="fase
+        ? { left: 'calc(100% - var(--omino-w))', transitionDuration: `${durataUscita}ms, 350ms` }
+        : { left: `calc(${progresso} * (100% - var(--omino-w)))` }">
       <svg viewBox="0 -17 40 75" class="corpo">
         <!-- gamba dietro -->
         <g class="gamba gamba-b">
@@ -114,6 +137,7 @@ onUnmounted(() => {
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
 }
 .omino.nascosto { opacity: 0; }
+.omino.in-uscita { transition-property: left, opacity; transition-timing-function: linear, ease; }
 .omino.indietro .corpo { transform: scaleX(-1); }
 .corpo { width: 100%; height: 100%; overflow: visible; transform-origin: 50% 50%; }
 

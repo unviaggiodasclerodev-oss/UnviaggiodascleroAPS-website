@@ -65,7 +65,8 @@ function navigateTo(path) {
       </div>
     </div>
     <!-- Indicatore di lettura: Michele che cammina lungo un sentiero tratteggiato sotto l'header -->
-    <ScrollWalker v-if="!mobileOpen" />
+    <!-- con il menu mobile aperto cammina fino al bordo e poi si dissolve -->
+    <ScrollWalker :uscita="mobileOpen" />
     <div :class="['section-pad flex items-center justify-between', hasSolidHeader ? 'py-2' : 'py-3']">
       <router-link to="/" @click.prevent="navigateTo('/')">
         <img :src="logoSrc" alt="Un Viaggio da Sclero APS" class="h-12 md:h-16 w-auto object-contain" />
