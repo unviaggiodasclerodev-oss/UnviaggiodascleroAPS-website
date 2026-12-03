@@ -14,7 +14,7 @@ watch(() => props.uscita, on => {
     indietro.value = false
     fase.value = 'esce'
     // durata proporzionale alla strada che manca, così il passo resta lo stesso
-    const ms = Math.max(1200, (1 - progresso.value) * 4500)
+    const ms = Math.max(1600, (1 - progresso.value) * 6000)
     durataUscita.value = ms
     timerUscita = window.setTimeout(() => { fase.value = 'uscito' }, ms)
   } else {
@@ -22,7 +22,7 @@ watch(() => props.uscita, on => {
     aggiorna()
   }
 })
-const durataUscita = ref(4500)
+const durataUscita = ref(6000)
 
 const progresso = ref(0)      // 0–1
 const cammina = ref(false)
@@ -139,7 +139,7 @@ onUnmounted(() => {
 .omino.nascosto { opacity: 0; }
 .omino.in-uscita { transition-property: left, opacity; transition-timing-function: linear, ease; }
 /* passo più lento e tranquillo mentre esce di scena */
-.in-uscita.cammina .corpo, .in-uscita.cammina .gamba, .in-uscita.cammina .braccio { animation-duration: 0.8s; }
+.in-uscita.cammina .corpo, .in-uscita.cammina .gamba, .in-uscita.cammina .braccio { animation-duration: 0.95s; }
 .omino.indietro .corpo { transform: scaleX(-1); }
 .corpo { width: 100%; height: 100%; overflow: visible; transform-origin: 50% 50%; }
 
