@@ -96,7 +96,19 @@ async function dettagli(lat: number, lng: number, prev: Precedente): Promise<Det
         out.provincia = (a.county ?? a.province ?? null)?.replace(/^Provincia (di |dell'|del )?/i, '') ?? null
         out.regione = a.state ?? a.region ?? null
       }
-    } catch { /* riprova alla prossima posizione */ }
+    } catch { /* si prova Photon */ }
+    // Riserva: Photon (komoot, dati OpenStreetMap) — Nominatim spesso rifiuta i server condivisi
+    if (!out.regione) {
+      try {
+        const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`, { signal: AbortSignal.timeout(6000) })
+        if (r.ok) {
+          const p = ((await r.json()) as { features?: { properties?: Record<string, string> }[] }).features?.[0]?.properties ?? {}
+          out.comune = p.city ?? p.town ?? p.village ?? p.district ?? null
+          out.provincia = p.county ?? null
+          out.regione = p.state ?? null
+        }
+      } catch { /* riprova alla prossima posizione */ }
+    }
   }
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m,is_day&timezone=auto`, {
