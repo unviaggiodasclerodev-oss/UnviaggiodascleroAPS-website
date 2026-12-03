@@ -3,7 +3,7 @@
 -- Tutto in uno, nessun dato da sostituire: si incolla ed esegue così com'è.
 -- Si può rieseguire senza danni.
 -- Prerequisito: 20261203_viaggio_live.sql già eseguito.
--- Poi: pubblicare la Edge Function `viaggio-posizione` (Verify JWT disattivato).
+-- Poi: pubblicare la Edge Function (su Supabase si chiama `bright-api`, Verify JWT disattivato).
 -- Finché in /admin non c'è un link LocaToWeb, la lettura non fa nulla.
 -- ─────────────────────────────────────────────────────────────────────────────
 
@@ -31,7 +31,7 @@ select cron.schedule(
   '* * * * *',
   $$
   select net.http_get(
-    url := 'https://xgpzdobdalqkboupjhvj.supabase.co/functions/v1/viaggio-posizione?sync=locatoweb',
+    url := 'https://xgpzdobdalqkboupjhvj.supabase.co/functions/v1/bright-api?sync=locatoweb',
     headers := jsonb_build_object('x-api-key', (select token from public.viaggio_live_segreti where id = 1))
   );
   $$

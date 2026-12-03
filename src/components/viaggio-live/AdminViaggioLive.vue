@@ -8,7 +8,7 @@ import {
 
 const BUCKET = 'viaggio-media'
 const MAX_VIDEO_MB = 50
-const ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/viaggio-posizione`
+const ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/bright-api` // nome dato da Supabase alla funzione (codice in supabase/functions/viaggio-posizione)
 
 const percorso = ref<Percorso | null>(null)
 const lista = ref<ViaggioMedia[]>([])

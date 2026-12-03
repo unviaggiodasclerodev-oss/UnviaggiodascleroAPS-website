@@ -10,7 +10,9 @@ Gestione contenuti: **/admin → Viaggio Live**.
    `supabase/migrations/20261203_viaggio_live.sql`.
    Crea le tabelle `viaggio_live_config`, `viaggio_posizioni`, `viaggio_media`
    e il bucket pubblico `viaggio-media` (50 MB per file).
-2. **Ricezione posizione** — con la Supabase CLI:
+2. **Ricezione posizione** — la funzione è pubblicata su Supabase con il nome
+   **`bright-api`** (codice: `supabase/functions/viaggio-posizione/index.ts`,
+   Verify JWT disattivato). Per ripubblicarla con la CLI:
    ```sh
    supabase secrets set VIAGGIO_LIVE_TOKEN=<stringa lunga e casuale>
    supabase functions deploy viaggio-posizione --no-verify-jwt
@@ -25,7 +27,7 @@ Gestione contenuti: **/admin → Viaggio Live**.
      della sua pagina di follow (`/api/data/GetMapDataSingle2?id=<numero>`).
      Se un giorno cambia, va aggiornata solo `syncLocatoweb()` nella funzione.
    - In alternativa, qualsiasi app può inviare la posizione direttamente a
-     `.../functions/v1/viaggio-posizione?token=<TOKEN>&lat=..&lon=..`.
+     `.../functions/v1/bright-api?token=<TOKEN>&lat=..&lon=..`.
 4. **Sicurezza account admin** — chiunque sia autenticato è admin: in
    Supabase → Authentication → Providers verificare che le nuove registrazioni
    (sign-up) siano disattivate.
