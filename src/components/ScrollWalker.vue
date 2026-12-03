@@ -92,10 +92,10 @@ onUnmounted(() => {
 
 <style scoped>
 .sentiero {
-  --omino-w: 2.3rem;
+  --omino-w: 1.6rem;
   /* l'omino cammina SUL bordo inferiore dell'header: il tratteggio coincide con il bordo */
   position: absolute; left: 0; right: 0; bottom: 0;
-  height: 3.1rem; pointer-events: none; z-index: 5;
+  height: 2.05rem; pointer-events: none; z-index: 5;
 }
 /* sentiero tratteggiato: tutto il percorso (tenue) e il tratto già fatto (arancione) */
 .sentiero::before, .fatto {
@@ -126,7 +126,7 @@ onUnmounted(() => {
 @keyframes bob-indietro { 0%, 100% { transform: scaleX(-1) translateY(0); } 50% { transform: scaleX(-1) translateY(-1.5px); } }
 
 @media (min-width: 768px) {
-  .sentiero { --omino-w: 3rem; height: 4rem; }
+  .sentiero { --omino-w: 1.7rem; height: 2.15rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cammina .corpo, .cammina .gamba, .cammina .braccio { animation: none; }
