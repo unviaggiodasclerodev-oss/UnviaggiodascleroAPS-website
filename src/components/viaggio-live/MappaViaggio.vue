@@ -403,6 +403,9 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 
 <style scoped>
 .mappa-wrap { position: relative; width: 100%; height: 100%; }
+/* Desktop: niente riquadro scuro "usa ⌘ + rotellina" mentre si scorre la pagina sopra la mappa
+   (lo zoom con ⌘/Ctrl + rotellina continua a funzionare) */
+:deep(.maplibregl-cooperative-gesture-screen) { display: none !important; }
 .mappa { position: absolute; inset: 0; }
 .mappa-azioni {
   /* sopra la riga dei crediti della mappa, che su mobile occupa tutta la base */
