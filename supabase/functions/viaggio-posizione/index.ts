@@ -177,12 +177,14 @@ async function syncLocatowebInner() {
   const lat = num(pos?.Lat), lng = num(pos?.Lon)
   if (lat === null || lng === null) return Response.json({ ok: false, motivo: 'nessuna posizione nel tracciamento' })
 
-  // Salva solo se la posizione è cambiata; da fermo, con il tracciamento ancora attivo,
-  // un punto ogni 10 minuti per dire "è vivo". A tracciamento chiuso non si salva nulla.
+  // Salva solo se la posizione è cambiata; da fermo, con il tracciamento davvero attivo,
+  // un punto ogni 10 minuti per dire "è vivo". Se il telefono non manda più nulla a LocaToWeb
+  // (stato "Broken"), in pausa o chiuso, NON si ripete l'ultimo punto: sembrerebbe una posizione fresca.
   const prev = await ultimaPosizione()
   const uguale = prev && Math.abs(prev.lat - lat) < 1e-6 && Math.abs(prev.lng - lng) < 1e-6
   const recente = prev && Date.now() - new Date(prev.registrata_at).getTime() < 10 * 60_000
-  if (uguale && (recente || d.IsActive === false)) return Response.json({ ok: true, salvate: 0, stato: d.Status })
+  const trasmette = d.IsActive !== false && !/broken|pause|finish|stop|end|clos/i.test(d.Status ?? '')
+  if (uguale && (recente || !trasmette)) return Response.json({ ok: true, salvate: 0, stato: d.Status })
 
   const error = await salva([{ lat, lng, fonte: 'locatoweb' }], prev)
   if (error) return new Response(error.message, { status: 500 })
