@@ -54,6 +54,42 @@ function sfondoNeutro(dark: boolean): maplibregl.StyleSpecification {
   }
 }
 
+// Vista satellitare: foto Esri World Imagery, con sopra solo nomi e confini dello stile vettoriale.
+const satellite = ref(localStorage.getItem('viaggio-live-vista') === 'satellite')
+const SAT_ATTRIB = 'Immagini © Esri, Maxar, Earthstar Geographics'
+function stileSatellite(base: maplibregl.StyleSpecification): maplibregl.StyleSpecification {
+  const st = JSON.parse(JSON.stringify(base)) as maplibregl.StyleSpecification
+  const tenuti = st.layers.filter(l => l.type === 'symbol' || (l.type === 'line' && /boundary|admin/i.test(l.id)))
+  for (const l of tenuti) {
+    if (l.type === 'symbol') {
+      l.paint = { ...(l.paint ?? {}), 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.75)', 'text-halo-width': 1.4 }
+      // niente icone di strade/negozi sulle foto
+      if (l.layout && 'icon-image' in l.layout) delete (l.layout as Record<string, unknown>)['icon-image']
+    } else {
+      l.paint = { ...(l.paint ?? {}), 'line-color': 'rgba(255,255,255,0.55)' }
+    }
+  }
+  st.sources = {
+    ...st.sources,
+    satellite: {
+      type: 'raster', tileSize: 256, maxzoom: 19, attribution: SAT_ATTRIB,
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+    },
+  }
+  st.layers = [
+    { id: 'sfondo-sat', type: 'background', paint: { 'background-color': '#0B1A2A' } },
+    { id: 'satellite', type: 'raster', source: 'satellite' },
+    ...tenuti,
+  ]
+  return st
+}
+async function stileDaMostrare() {
+  const base = await scegliStile(props.dark)
+  return satellite.value ? stileSatellite(base) : base
+}
+/** Colori dei nostri layer: chiari su fondo scuro (tema scuro o foto satellitari) */
+const suScuro = () => props.dark || satellite.value
+
 async function scegliStile(dark: boolean): Promise<maplibregl.StyleSpecification> {
   for (const url of URL_STILI[dark ? 'scuro' : 'chiaro']) {
     try {
@@ -118,7 +154,7 @@ function aggiungiLayer() {
   // Alone bianco sotto la linea per staccarla dalla mappa
   map.addLayer({ id: 'percorso-alone', type: 'line', source: 'percorso',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
-    paint: { 'line-color': props.dark ? '#000' : '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 4, 10, 8], 'line-opacity': 0.7 } })
+    paint: { 'line-color': props.dark && !satellite.value ? '#000' : '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 4, 10, 8], 'line-opacity': satellite.value ? 0.85 : 0.7 } })
   // Percorso ancora da fare: tratteggiato
   map.addLayer({ id: 'percorso-da-fare', type: 'line', source: 'percorso',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -137,7 +173,7 @@ function aggiungiLayer() {
   map.addLayer({ id: 'tappe-punti', type: 'circle', source: 'tappe',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 4, 10, 7],
-      'circle-color': props.dark ? '#1C1917' : '#fff',
+      'circle-color': suScuro() ? '#1C1917' : '#fff',
       'circle-stroke-color': ACCENT, 'circle-stroke-width': 2.5,
     } })
   map.addLayer({ id: 'tappe-nomi', type: 'symbol', source: 'tappe',
@@ -146,7 +182,7 @@ function aggiungiLayer() {
       'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-font': fontTappe,
       'text-optional': true,
     },
-    paint: { 'text-color': props.dark ? '#F5F5F4' : '#1C1917', 'text-halo-color': props.dark ? '#0A0A0A' : '#fff', 'text-halo-width': 1.5 } })
+    paint: { 'text-color': suScuro() ? '#F5F5F4' : '#1C1917', 'text-halo-color': suScuro() ? '#0A0A0A' : '#fff', 'text-halo-width': 1.5 } })
 }
 
 function aggiornaFatto() {
@@ -248,7 +284,7 @@ defineExpose({ vaiA, inquadraTutto, seguiMichele })
 
 let smontato = false
 onMounted(async () => {
-  const stileIniziale = await scegliStile(props.dark)
+  const stileIniziale = await stileDaMostrare()
   if (smontato || !el.value) return
   map = new maplibregl.Map({
     container: el.value,
@@ -307,9 +343,12 @@ watch(() => props.traccia, aggiornaTraccia)
 watch(() => props.etichetta, aggiornaMichele)
 watch(() => props.posizione, () => { aggiornaMichele(); aggiornaFatto() })
 watch(() => [props.media, props.percorso] as const, aggiornaMedia)
-watch(() => props.dark, async dark => {
-  const st = await scegliStile(dark)
-  if (map && dark === props.dark) map.setStyle(st)
+let richiestaStile = 0
+watch([() => props.dark, satellite], async () => {
+  localStorage.setItem('viaggio-live-vista', satellite.value ? 'satellite' : 'mappa')
+  const n = ++richiestaStile
+  const st = await stileDaMostrare()
+  if (map && n === richiestaStile) map.setStyle(st, { diff: false })
 })
 watch(esplora, on => {
   if (!map) return
@@ -322,6 +361,10 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 <template>
   <div class="mappa-wrap">
     <div ref="el" class="mappa" />
+    <div class="mappa-vista" role="group" aria-label="Tipo di mappa">
+      <button type="button" :class="!satellite && 'attiva'" :aria-pressed="!satellite" @click="satellite = false">Mappa</button>
+      <button type="button" :class="satellite && 'attiva'" :aria-pressed="satellite" @click="satellite = true">Satellite</button>
+    </div>
     <div class="mappa-azioni">
       <button type="button" :class="['azione', seguendo && 'attiva']" @click="seguiMichele" :disabled="!posizione">
         <span class="w-2 h-2 rounded-full bg-accent inline-block"></span> Segui Michele
@@ -356,6 +399,21 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
   box-shadow: 0 4px 14px rgba(0,0,0,.12); cursor: pointer;
   transition: background .2s ease, color .2s ease;
 }
+.mappa-vista {
+  position: absolute; top: 0.75rem; right: 3.25rem; z-index: 2;
+  display: flex; padding: 3px; border-radius: 999px;
+  background: #fff; border: 1px solid #E7E5E4; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+}
+@media (max-width: 640px) {
+  /* su mobile sotto i pulsanti dello zoom, per non coprire lo stato in alto a sinistra */
+  .mappa-vista { top: 5.4rem; right: 0.6rem; flex-direction: column; border-radius: 1rem; }
+  .mappa-vista button { padding: 0.5rem 0.6rem; }
+}
+.mappa-vista button {
+  font-size: 0.75rem; font-weight: 600; line-height: 1; color: #1C1917;
+  padding: 0.5rem 0.8rem; border-radius: 999px; cursor: pointer; transition: background .2s ease, color .2s ease;
+}
+.mappa-vista button.attiva { background: #F05022; color: #fff; }
 .azione:disabled { opacity: .5; cursor: default; }
 .azione.attiva { background: #F05022; color: #fff; border-color: #F05022; }
 .azione.attiva span { background: #fff; }
