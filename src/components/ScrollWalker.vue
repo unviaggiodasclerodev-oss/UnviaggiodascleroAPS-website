@@ -86,8 +86,8 @@ onUnmounted(() => {
           <rect x="19" y="20" width="4" height="13" rx="2" fill="#E3B48C" />
           <rect x="18.4" y="18.5" width="5.2" height="5.5" rx="2" fill="#2F6FD1" />
         </g>
-        <!-- testa: ritaglio dalla foto di Michele -->
-        <image href="/images/michele-testa.png" x="7" y="-17" width="27" height="33.5" />
+        <!-- testa: ritaglio dal ritratto di Michele (foto prova.png), vista frontale -->
+        <image href="/images/michele-testa.png?v=2" x="9.1" y="-17" width="23.2" height="33.5" />
       </svg>
     </div>
   </div>
