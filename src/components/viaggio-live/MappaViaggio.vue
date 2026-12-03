@@ -36,7 +36,38 @@ let markerMichele: Marker | null = null
 let markerMedia: Marker[] = []
 let ro: ResizeObserver | null = null
 
-const stile = computed(() => `https://tiles.openfreemap.org/styles/${props.dark ? 'dark' : 'positron'}`)
+// Stili della mappa in ordine di preferenza: se uno non si carica (servizio giù, rete
+// lenta, blocco) si passa al successivo. L'ultimo è uno sfondo neutro senza servizi
+// esterni per le tessere: percorso, tappe e Michele si vedono comunque.
+function sfondoNeutro(dark: boolean): maplibregl.StyleSpecification {
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: {},
+    layers: [{ id: 'sfondo', type: 'background', paint: { 'background-color': dark ? '#1C1917' : '#EEF0F2' } }],
+  }
+}
+const stili = computed<(string | maplibregl.StyleSpecification)[]>(() => props.dark
+  ? ['https://tiles.openfreemap.org/styles/dark', 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json', sfondoNeutro(true)]
+  : ['https://tiles.openfreemap.org/styles/positron', 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json', sfondoNeutro(false)])
+let indiceStile = 0
+let stileCaricato = false
+let timerStile: ReturnType<typeof setTimeout> | undefined
+// Carattere per i nomi delle tappe: quello che lo stile in uso mette davvero a disposizione
+let fontTappe: string[] = ['Noto Sans Bold']
+
+function caricaStile(i: number) {
+  if (!map) return
+  indiceStile = i
+  stileCaricato = false
+  clearTimeout(timerStile)
+  if (i > 0) map.setStyle(stili.value[i])
+  // Se entro 10 s lo stile non è pronto, si passa al successivo
+  timerStile = setTimeout(() => { if (!stileCaricato) prossimoStile() }, 10_000)
+}
+function prossimoStile() {
+  if (indiceStile < stili.value.length - 1) caricaStile(indiceStile + 1)
+}
 
 function lineaGeo(coords: [number, number][]) {
   return { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: coords } }
@@ -104,7 +135,7 @@ function aggiungiLayer() {
   map.addLayer({ id: 'tappe-nomi', type: 'symbol', source: 'tappe',
     layout: {
       'text-field': ['get', 'nome'], 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10, 10, 13],
-      'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-font': ['Noto Sans Bold'],
+      'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-font': fontTappe,
       'text-optional': true,
     },
     paint: { 'text-color': props.dark ? '#F5F5F4' : '#1C1917', 'text-halo-color': props.dark ? '#0A0A0A' : '#fff', 'text-halo-width': 1.5 } })
@@ -210,7 +241,7 @@ defineExpose({ vaiA, inquadraTutto, seguiMichele })
 onMounted(() => {
   map = new maplibregl.Map({
     container: el.value!,
-    style: stile.value,
+    style: stili.value[0],
     center: [12.5, 42.5],
     zoom: 4.6,
     attributionControl: { compact: true },
@@ -234,7 +265,25 @@ onMounted(() => {
     if (pronta.value && !vistaScelta) inquadraTutto(false)
   })
   ro.observe(el.value!)
+  caricaStile(0)
+  // Errore nel caricare lo stile stesso (non una singola tessera): si passa al successivo
+  map.on('error', ev => {
+    const msg = String((ev as { error?: { message?: string } }).error?.message ?? '')
+    const corrente = stili.value[indiceStile]
+    if (!stileCaricato && (typeof corrente !== 'string' || msg.includes(corrente) || /style/i.test(msg))) prossimoStile()
+  })
   map.on('style.load', () => {
+    stileCaricato = true
+    clearTimeout(timerStile)
+    // Tra i caratteri dello stile: grassetto non corsivo, poi medio, poi normale
+    const fonts = new Set<string>()
+    for (const l of map!.getStyle().layers ?? []) {
+      const f = (l.layout as { 'text-font'?: unknown } | undefined)?.['text-font']
+      if (Array.isArray(f)) f.forEach(x => { if (typeof x === 'string') fonts.add(x) })
+    }
+    const lista = [...fonts].filter(f => !/italic/i.test(f))
+    const scelto = lista.find(f => /bold/i.test(f)) ?? lista.find(f => /semibold|medium/i.test(f)) ?? lista[0]
+    fontTappe = [scelto ?? 'Noto Sans Bold']
     localizzaMappa()
     aggiungiLayer()
     aggiornaFatto()
@@ -249,7 +298,7 @@ onMounted(() => {
   map.on('mouseenter', 'tappe-punti', () => { map!.getCanvas().style.cursor = 'pointer' })
   map.on('mouseleave', 'tappe-punti', () => { map!.getCanvas().style.cursor = '' })
 })
-onUnmounted(() => { ro?.disconnect(); map?.remove(); map = null; markerMichele = null })
+onUnmounted(() => { clearTimeout(timerStile); ro?.disconnect(); map?.remove(); map = null; markerMichele = null })
 
 // Il percorso può arrivare prima o dopo lo stile della mappa: in entrambi i casi va disegnato.
 watch(() => props.percorso, () => {
@@ -263,7 +312,7 @@ watch(() => props.traccia, aggiornaTraccia)
 watch(() => props.etichetta, aggiornaMichele)
 watch(() => props.posizione, () => { aggiornaMichele(); aggiornaFatto() })
 watch(() => [props.media, props.percorso] as const, aggiornaMedia)
-watch(stile, s => map?.setStyle(s))
+watch(() => props.dark, () => { if (map) { stileCaricato = false; map.setStyle(stili.value[0]); caricaStile(0) } })
 watch(esplora, on => {
   if (!map) return
   for (const h of [map.dragPan, map.scrollZoom, map.doubleClickZoom, map.keyboard]) (on ? h.enable() : h.disable())
