@@ -338,31 +338,29 @@ function trattoTappa(id: number): [number, number][] | null {
 // Da dove è stata aperta la tappa: dalla mappa (scheda accanto al pallino) o dall'elenco (pannello lì sotto)
 const origineTappa = ref<'mappa' | 'lista' | null>(null)
 const schedaEl = ref<HTMLElement | null>(null)
-const schedaPos = ref<{ left: number; top: number; freccia: number; sotto: boolean } | null>(null)
+const schedaPos = ref<{ left: number; top: number; freccia: number; sotto: boolean; coperto: boolean } | null>(null)
 /** Mette la scheda accanto al pallino della tappa, sempre dentro la mappa.
- *  adatta = true: se non c'è spazio sposta un po' la mappa (all'apertura), mai la pagina. */
-function posizionaScheda(adatta = false) {
+ *  La mappa e la pagina non si muovono mai: la scheda va sopra o sotto il pallino, dove c'è più spazio. */
+function posizionaScheda(centraSeFuori = false) {
   const t = tappaDettaglio.value?.t
   const card = schedaEl.value
   if (!t || !card || origineTappa.value !== 'mappa') return
   const pr = mappa.value?.proietta(t.lng, t.lat)
   if (!pr || !pr.w) return
-  const M = 8, ALTO = 54, BASSO = 26, GAP = 16
-  const cw = card.offsetWidth, ch = card.offsetHeight
-  const spazioSopra = pr.y - GAP - ALTO, spazioSotto = pr.h - BASSO - pr.y - GAP
-  const fuori = pr.x < 20 || pr.x > pr.w - 20 || pr.y < ALTO || pr.y > pr.h - BASSO
-  if (adatta && (fuori || (spazioSopra < ch && spazioSotto < ch))) {
-    // porta il pallino dove la scheda ci sta sopra (o sotto, se la mappa è bassa)
-    const yVoluta = ch + GAP + ALTO + 6 <= pr.h - BASSO - 20 ? ALTO + ch + GAP + 6 : pr.h / 2
-    const xVoluta = Math.min(Math.max(pr.x, cw / 2 + M), pr.w - cw / 2 - M)
-    mappa.value?.spostaDi(pr.x - xVoluta, pr.y - yVoluta)
-    return
+  // con ← → si può passare a una tappa fuori dalla vista: solo allora la mappa la porta al centro
+  if (centraSeFuori && (pr.x < 0 || pr.x > pr.w || pr.y < 0 || pr.y > pr.h)) {
+    mappa.value?.spostaDi(pr.x - pr.w / 2, pr.y - pr.h / 2)
   }
+  const M = 8, GAP = 14
+  const cw = card.offsetWidth, ch = card.offsetHeight
+  const spazioSopra = pr.y - GAP - M, spazioSotto = pr.h - pr.y - GAP - M
   const sotto = spazioSopra < ch && spazioSotto > spazioSopra
   let top = sotto ? pr.y + GAP : pr.y - GAP - ch
-  top = Math.min(Math.max(top, M), pr.h - ch - M)
-  const left = Math.min(Math.max(pr.x - cw / 2, M), pr.w - cw - M)
-  schedaPos.value = { left, top, sotto, freccia: Math.min(Math.max(pr.x - left, 18), cw - 18) }
+  top = Math.min(Math.max(top, M), Math.max(M, pr.h - ch - M))
+  const left = Math.min(Math.max(pr.x - cw / 2, M), Math.max(M, pr.w - cw - M))
+  // la freccetta indica il pallino solo se la scheda non lo copre
+  const coperto = pr.y > top - 4 && pr.y < top + ch + 4
+  schedaPos.value = { left, top, sotto, coperto, freccia: Math.min(Math.max(pr.x - left, 18), cw - 18) }
 }
 let rafScheda = 0
 function seguiScheda() {
@@ -371,7 +369,7 @@ function seguiScheda() {
 onMounted(() => window.addEventListener('resize', seguiScheda))
 onUnmounted(() => { window.removeEventListener('resize', seguiScheda); cancelAnimationFrame(rafScheda) })
 
-function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = false) {
+function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = false, freccia = false) {
   const chiudi = tappaScelta.value === t.id && !daMappa
   if (chiudi) { chiudiTappa(); return }
   tappaScelta.value = t.id
@@ -384,12 +382,7 @@ function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = fals
   mappa.value?.evidenziaTratto(trattoTappa(t.id), !daMappa)
   if (daMappa) {
     schedaPos.value = null
-    nextTick(() => posizionaScheda(true))
-  } else {
-    nextTick(() => {
-      const el = document.getElementById('dettaglio-tappa')
-      if (el && el.getBoundingClientRect().top > window.innerHeight - 120) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    })
+    nextTick(() => posizionaScheda(freccia))
   }
 }
 function apriDettagliTappa() {
@@ -430,7 +423,7 @@ function chiudiTappa() {
       <!-- Scheda rapida della tappa scelta, sopra la mappa -->
       <Transition name="scheda">
         <article v-if="tappaDettaglio && origineTappa === 'mappa'" ref="schedaEl" :key="tappaDettaglio.t.id"
-          :class="['scheda-tappa', schedaPos?.sotto ? 'sotto' : 'sopra', !schedaPos && 'in-attesa']" aria-live="polite"
+          :class="['scheda-tappa', schedaPos?.sotto ? 'sotto' : 'sopra', schedaPos?.coperto && 'senza-freccia', !schedaPos && 'in-attesa']" aria-live="polite"
           :style="schedaPos ? { left: schedaPos.left + 'px', top: schedaPos.top + 'px', '--freccia': schedaPos.freccia + 'px' } : {}">
           <header class="st-testa">
             <p class="eyebrow">Tappa {{ tappaDettaglio.t.id }} di {{ percorso?.tappe.length }} · {{ formatData(tappaDettaglio.t.data) }}</p>
@@ -451,8 +444,8 @@ function chiudiTappa() {
             <path :d="profiloSvg.linea" class="linea" vector-effect="non-scaling-stroke" />
           </svg>
           <footer class="st-azioni">
-            <button type="button" class="st-freccia" :disabled="!tappaDettaglio.prima" aria-label="Tappa precedente" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima, true)">←</button>
-            <button type="button" class="st-freccia" :disabled="!tappaDettaglio.dopo" aria-label="Tappa successiva" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo, true)">→</button>
+            <button type="button" class="st-freccia" :disabled="!tappaDettaglio.prima" aria-label="Tappa precedente" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima, true, true)">←</button>
+            <button type="button" class="st-freccia" :disabled="!tappaDettaglio.dopo" aria-label="Tappa successiva" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo, true, true)">→</button>
             <button type="button" class="st-dettagli" @click="apriDettagliTappa">Tutti i dettagli ↓</button>
           </footer>
         </article>
@@ -738,8 +731,8 @@ function chiudiTappa() {
 
           <p class="tx3 text-xs mt-3">Distanze, quote e comuni dal tracciato GPX ufficiale: durante il cammino il diario mostra quelli reali.</p>
           <footer class="td-azioni">
-            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.prima" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima, true)" aria-label="Tappa precedente">←</button>
-            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.dopo" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo, true)" aria-label="Tappa successiva">→</button>
+            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.prima" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima)" aria-label="Tappa precedente">←</button>
+            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.dopo" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo)" aria-label="Tappa successiva">→</button>
             <a class="azione-giornata secondaria" target="_blank" rel="noopener"
               :href="`https://www.google.com/maps/search/?api=1&query=${tappaDettaglio.t.lat},${tappaDettaglio.t.lng}`">Apri in Google Maps ↗</a>
             <button type="button" class="azione-giornata secondaria" @click="chiudiTappa">Chiudi</button>
@@ -901,12 +894,13 @@ function chiudiTappa() {
 .comuni-tappa { font-size: 0.9rem; line-height: 1.6; color: var(--c-tx); }
 .scheda-tappa {
   /* accanto al pallino della tappa: posizione calcolata (left/top), sempre dentro la mappa */
-  position: absolute; z-index: 4; left: 0; top: 0; width: min(19.5rem, calc(100% - 1rem));
+  position: absolute; z-index: 30; left: 0; top: 0; width: min(19.5rem, calc(100% - 1rem));
   background: var(--td-bg); color: var(--c-tx); border-radius: 1rem; padding: 0.7rem 0.85rem 0.65rem;
   box-shadow: 0 10px 30px rgba(0,0,0,.22); border: 1px solid var(--c-line);
   --td-bg: #fff;
 }
 .scheda-tappa.in-attesa { visibility: hidden; }
+.scheda-tappa.senza-freccia::after { display: none; }
 /* freccetta verso il pallino */
 .scheda-tappa::after {
   content: ''; position: absolute; left: var(--freccia, 50%); width: 14px; height: 14px; margin-left: -7px;
@@ -1053,5 +1047,15 @@ function chiudiTappa() {
   position: absolute; left: 0; right: 0; bottom: 0; padding: 1.5rem 0.6rem 0.5rem; text-align: left;
   background: linear-gradient(transparent, rgba(0,0,0,.65)); color: #fff;
   font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+}
+/* Telefono: scheda più compatta (lo stato completo è nei dettagli) */
+@media (max-width: 640px) {
+  .scheda-tappa { padding: 0.6rem 0.75rem 0.55rem; }
+  .scheda-tappa .td-stato { display: none; }
+  .st-titolo { font-size: 0.98rem; margin-bottom: 0; }
+  .st-numeri { margin-top: 0.35rem; font-size: 0.82rem; }
+  .st-profilo { height: 1.7rem; margin-top: 0.35rem; }
+  .st-azioni { margin-top: 0.45rem; }
+  .st-freccia, .st-dettagli { padding: 0.45rem 0.75rem; }
 }
 </style>
