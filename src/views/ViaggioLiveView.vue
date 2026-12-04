@@ -542,7 +542,7 @@ function chiudiTappa() {
         </article>
       </Transition>
 
-      <div class="badge-live" :class="fase">
+      <div class="badge-live" :class="fase" data-evita-etichetta>
         <span class="dot"></span>
         <template v-if="demo">Demo</template>
         <template v-else-if="fase === 'prima'">Si parte il 15 febbraio</template>
@@ -881,7 +881,8 @@ function chiudiTappa() {
 }
 
 .badge-live {
-  position: absolute; top: 0.75rem; left: 0.75rem; z-index: 2;
+  /* sopra i segnaposto della mappa (l'etichetta di Michele le passa sotto), sotto le schede */
+  position: absolute; top: 0.75rem; left: 0.75rem; z-index: 20;
   display: inline-flex; align-items: center; gap: 0.45rem;
   padding: 0.45rem 0.8rem; border-radius: 999px;
   background: #fff; color: #1C1917; box-shadow: 0 4px 14px rgba(0,0,0,.12);

@@ -276,11 +276,33 @@ function aggiornaMichele() {
   ultimaLng = ll[0]
   d.classList.toggle('stimata', props.posizione.stimata)
   d.classList.toggle('cammina', !!props.inMovimento || animMichele !== 0)
-  d.querySelector('small')!.textContent = props.etichetta ?? ''
+  // "aggiornata" si nasconde da telefono: resta "Valdobbiadene · 3 dic, 16:28"
+  const sm = d.querySelector('small')!
+  const [prima, dopo] = (props.etichetta ?? '').split('aggiornata ')
+  sm.replaceChildren(prima ?? '')
+  if (dopo != null) { const a = document.createElement('span'); a.className = 'agg'; a.textContent = 'aggiornata '; sm.append(a, dopo) }
+  evitaChipsPresto()
   d.setAttribute('aria-label', `Posizione di Michele${props.etichetta ? ', ' + props.etichetta : ''}`)
   // Non interrompere un'animazione in corso (es. lo zoom di "Segui Michele")
   if (seguendo.value && !map.isMoving() && !animMichele) map.jumpTo({ center: ll })
 }
+
+/** Se l'etichetta di Michele finisce sotto una chip della mappa (es. "Si parte il…"), passa sotto l'omino */
+function evitaChips() {
+  const d = markerMichele?.getElement()
+  const tag = d?.querySelector('.tag') as HTMLElement | null
+  const chips = (el.value?.closest('section') ?? document).querySelectorAll<HTMLElement>('[data-evita-etichetta]')
+  if (!d || !tag || !chips?.length) return
+  d.classList.remove('tag-sotto')
+  const r = tag.getBoundingClientRect()
+  const tocca = [...chips].some(c => {
+    const q = c.getBoundingClientRect()
+    return r.left < q.right + 4 && r.right > q.left - 4 && r.top < q.bottom + 4 && r.bottom > q.top - 4
+  })
+  d.classList.toggle('tag-sotto', tocca)
+}
+let rafChips = 0
+const evitaChipsPresto = () => { if (!rafChips) rafChips = requestAnimationFrame(() => { rafChips = 0; evitaChips() }) }
 
 /** L'omino non salta da un punto all'altro: cammina fino alla nuova posizione (con le gambe che si muovono).
  *  Un solo requestAnimationFrame che sposta il marker; se arriva un'altra posizione riparte da dove si trova. */
@@ -483,7 +505,8 @@ onMounted(async () => {
   scalaOmino()
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.on('dragstart', () => { seguendo.value = false; vistaScelta = true })
-  map.on('move', () => emit('vista'))
+  map.on('move', () => { emit('vista'); evitaChipsPresto() })
+  window.addEventListener('resize', evitaChipsPresto)
   map.on('zoomstart', e => { if ((e as { originalEvent?: unknown }).originalEvent) vistaScelta = true })
   // La mappa si ridimensiona da sola solo col resize della finestra: qui seguiamo il contenitore
   // (cambia quando si chiude la fascia "Sostieni" o ruota il telefono).
@@ -512,7 +535,7 @@ onMounted(async () => {
   map.on('mouseenter', 'tappe-punti', () => { map!.getCanvas().style.cursor = 'pointer' })
   map.on('mouseleave', 'tappe-punti', () => { map!.getCanvas().style.cursor = '' })
 })
-onUnmounted(() => { smontato = true; cancelAnimationFrame(animMichele); ro?.disconnect(); map?.remove(); map = null; markerMichele = null; markerMonumenti = [] })
+onUnmounted(() => { window.removeEventListener('resize', evitaChipsPresto); cancelAnimationFrame(rafChips); smontato = true; cancelAnimationFrame(animMichele); ro?.disconnect(); map?.remove(); map = null; markerMichele = null; markerMonumenti = [] })
 
 // Il percorso può arrivare prima o dopo lo stile della mappa: in entrambi i casi va disegnato.
 watch(() => props.percorso, () => {
@@ -631,6 +654,16 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 :deep(.michele-marker .tag strong) { font-size: 13px; font-weight: 800; letter-spacing: .02em; }
 :deep(.michele-marker .tag small) { font-size: 10.5px; color: rgba(255,255,255,.7); font-weight: 600; }
 :deep(.michele-marker .tag small:empty) { display: none; }
+:deep(.michele-marker.tag-sotto .tag) { bottom: auto; top: calc(100% + 18px); }
+:deep(.michele-marker.tag-sotto .tag::after) { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #1C1917; }
+/* Da telefono l'etichetta è compatta: non copre le altre chips della mappa */
+@media (max-width: 640px) {
+  :deep(.michele-marker .tag) { bottom: calc(100% + 7px); padding: 3px 8px 4px; border-radius: 8px; line-height: 1.1; }
+  :deep(.michele-marker .tag::after) { border-width: 5px; }
+  :deep(.michele-marker .tag strong) { font-size: 11px; }
+  :deep(.michele-marker .tag .agg) { display: none; }
+  :deep(.michele-marker .tag small) { font-size: 9.5px; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,.82); }
+}
 /* Posizione solo stimata (nessun GPS): niente "live" */
 :deep(.michele-marker.stimata .pulse) { animation: none; opacity: 0; }
 :deep(.michele-marker.stimata .ombra) { background: rgba(0,0,0,.18); }
