@@ -1110,7 +1110,7 @@ function chiudiTappa() {
 }
 
 /* Desktop: pannello compatto su due colonne (numeri, profilo, meteo e comuni a sinistra; giornate a destra) */
-@media (min-width: 1024px) {
+@media (min-width: 860px) {
   .tappa-dettaglio { padding: 1rem 1.4rem 0.9rem; }
   .td-foto-testa { margin: -1rem -1.4rem 0.6rem; }
   .td-foto-testa img { height: 8.5rem; }
