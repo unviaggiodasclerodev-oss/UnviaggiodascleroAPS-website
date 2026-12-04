@@ -660,6 +660,7 @@ function chiudiTappa() {
             <span :class="['td-stato', tappaDettaglio.stato]">{{ statoTappa }}</span>
           </header>
 
+          <div class="td-corpo">
           <dl class="td-numeri">
             <template v-if="tappaDettaglio.prima">
               <div><dt>Distanza</dt><dd>{{ fmtKm(tappaDettaglio.km) }} km</dd></div>
@@ -741,6 +742,7 @@ function chiudiTappa() {
               <p v-if="tappaDettaglio.t.regioni?.length" class="tx3 text-sm mb-1">{{ tappaDettaglio.t.regioni.join(' → ') }}</p>
               <p class="comuni-tappa">{{ tappaDettaglio.t.comuni?.join(' · ') }}</p>
             </section>
+          </div>
           </div>
 
           <div v-if="tappaDettaglio.foto.length" class="td-foto">
@@ -1105,5 +1107,29 @@ function chiudiTappa() {
   .st-azioni { margin-top: 0.45rem; }
   .st-foto { margin: -0.6rem -0.75rem 0; height: 4rem; }
   .st-freccia, .st-dettagli { padding: 0.45rem 0.75rem; }
+}
+
+/* Desktop: pannello compatto su due colonne (numeri, profilo, meteo e comuni a sinistra; giornate a destra) */
+@media (min-width: 1024px) {
+  .tappa-dettaglio { padding: 1rem 1.4rem 0.9rem; }
+  .td-foto-testa { margin: -1rem -1.4rem 0.6rem; }
+  .td-foto-testa img { height: 8.5rem; }
+  .td-foto-testa figcaption { position: absolute; right: 0.6rem; top: 0.5rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(28,25,23,.78); color: #fff; }
+  .td-corpo {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr;
+    column-gap: 2.25rem; margin-top: 0.9rem;
+  }
+  .td-numeri { grid-column: 1; grid-row: 1; margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem 1rem; }
+  .td-numeri dd { font-size: 1rem; }
+  .td-profilo { grid-column: 1; grid-row: 2; margin-top: 0.9rem; }
+  .td-grafico { height: 7rem; }
+  .td-blocchi { grid-column: 1; grid-row: 3; align-self: start; margin-top: 0.9rem; gap: 0.6rem 1.25rem; grid-template-columns: 1fr; }
+  .td-blocco p { font-size: 0.92rem; line-height: 1.5; }
+  .td-giornate { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; align-self: start; }
+  .td-giornate li { grid-template-columns: 4.4rem minmax(0, 1fr) auto; column-gap: 0.6rem; padding: 0.4rem 0; font-size: 0.86rem; row-gap: 0.05rem; }
+  .gg-n { grid-row: span 2; }
+  .gg-dati { font-size: 0.8rem; text-align: right; white-space: nowrap; }
+  .gg-comuni { grid-column: 2 / -1; font-size: 0.78rem; }
+  .td-azioni { margin-top: 0.7rem; }
 }
 </style>
