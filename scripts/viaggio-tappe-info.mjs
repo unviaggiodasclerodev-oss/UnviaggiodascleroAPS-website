@@ -1,5 +1,5 @@
 // Genera public/viaggio-live/tappe-info.json: per ogni tappa il profilo altimetrico del percorso
-// previsto (quote Open-Meteo / Copernicus DEM 90 m, un punto ogni ~300 m), dislivelli e
+// previsto (quote OpenTopoData EU-DEM 25 m, un punto ogni ~300 m), dislivelli e
 // il clima tipico del giorno d'arrivo (media 2016–2025, ±3 giorni, Open-Meteo archivio ERA5).
 // Uso: node scripts/viaggio-tappe-info.mjs
 import { readFile, writeFile } from 'node:fs/promises'
@@ -35,13 +35,14 @@ async function getJson(url) {
   }
   throw new Error('fallita: ' + url)
 }
+// Quote da OpenTopoData (EU-DEM 25 m): 100 punti per richiesta, al massimo 1 richiesta al secondo
 async function quote(punti) {
   const out = []
   for (let i = 0; i < punti.length; i += 100) {
     const b = punti.slice(i, i + 100)
-    const j = await getJson(`https://api.open-meteo.com/v1/elevation?latitude=${b.map(x => x[1].toFixed(5)).join(',')}&longitude=${b.map(x => x[0].toFixed(5)).join(',')}`)
-    out.push(...j.elevation)
-    await pausa(1200)
+    const j = await getJson(`https://api.opentopodata.org/v1/eudem25m?locations=${b.map(x => `${x[1].toFixed(5)},${x[0].toFixed(5)}`).join('|')}`)
+    out.push(...j.results.map(r => r.elevation ?? 0))
+    await pausa(1100)
   }
   return out
 }
@@ -53,7 +54,17 @@ function dislivelli(q) {
   }
   return [Math.round(su), Math.round(giu)]
 }
+// I risultati del clima restano in cache (l'archivio Open-Meteo ha un limite orario di richieste)
+const CACHE = new URL('./.tappe-info-cache.json', import.meta.url)
+const cache = await readFile(CACHE, 'utf8').then(JSON.parse).catch(() => ({ clima: {} }))
 async function clima(t) {
+  if (cache.clima[t.id]) return cache.clima[t.id]
+  const c = await climaDaArchivio(t)
+  cache.clima[t.id] = c
+  await writeFile(CACHE, JSON.stringify(cache))
+  return c
+}
+async function climaDaArchivio(t) {
   const j = await getJson(`https://archive-api.open-meteo.com/v1/archive?latitude=${t.lat}&longitude=${t.lng}&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Europe%2FRome`)
   const [, mm, gg] = t.data.split('-').map(Number)
   const giornoAnno = (m, g) => new Date(Date.UTC(2001, m - 1, g)).getTime() / 86400000
@@ -94,5 +105,5 @@ for (let i = 0; i < p.tappe.length; i++) {
   tappe.push(info)
   console.log(t.nome, info.su ?? '', info.giu ?? '', info.clima)
 }
-await writeFile(OUT, JSON.stringify({ fonte: 'Quote: Open-Meteo Elevation API (Copernicus DEM GLO-90). Clima: Open-Meteo Historical Weather API (ERA5), media 2016–2025 ±3 giorni.', tappe }))
+await writeFile(OUT, JSON.stringify({ fonte: 'Quote: OpenTopoData, EU-DEM 25 m (Copernicus). Clima: Open-Meteo Historical Weather API (ERA5), media 2016–2025 ±3 giorni.', tappe }))
 console.log('scritto', OUT.pathname)

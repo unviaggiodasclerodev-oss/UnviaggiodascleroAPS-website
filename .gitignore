@@ -28,3 +28,4 @@ Per sito/
 
 # file temporanei di TypeScript
 *.tsbuildinfo
+scripts/.tappe-info-cache.json
