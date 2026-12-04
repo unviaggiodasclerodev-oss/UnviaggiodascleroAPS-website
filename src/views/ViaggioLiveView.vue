@@ -5,6 +5,7 @@ import { useDarkMode } from '../composables/useDarkMode.js'
 import { useViaggioLive, PARTENZA, youtubeId, tracciaGiorno, type ViaggioMedia, type Giornata } from '../composables/useViaggioLive'
 import MappaViaggio from '../components/viaggio-live/MappaViaggio.vue'
 import MediaLightbox from '../components/viaggio-live/MediaLightbox.vue'
+import { MONUMENTI } from '../components/viaggio-live/monumenti'
 
 const route = useRoute()
 const { isDark } = useDarkMode()
@@ -352,8 +353,10 @@ const schedaPos = ref<{ left: number; top: number; freccia: number; sotto: boole
 function posizionaScheda(centraSeFuori = false) {
   const t = tappaDettaglio.value?.t
   const card = schedaEl.value
-  if (!t || !card || origineTappa.value !== 'mappa') return
-  const pr = mappa.value?.proietta(t.lng, t.lat)
+  if (!card) return
+  let pr: { x: number; y: number; w: number; h: number } | null | undefined = null
+  if (monumentoScelto.value) pr = mappa.value?.proiettaMonumento(monumentoScelto.value)
+  else if (t && origineTappa.value === 'mappa') pr = mappa.value?.proietta(t.lng, t.lat)
   if (!pr || !pr.w) return
   // con ← → si può passare a una tappa fuori dalla vista: solo allora la mappa la porta al centro
   if (centraSeFuori && (pr.x < 0 || pr.x > pr.w || pr.y < 0 || pr.y > pr.h)) {
@@ -377,7 +380,49 @@ function seguiScheda() {
 onMounted(() => window.addEventListener('resize', seguiScheda))
 onUnmounted(() => { window.removeEventListener('resize', seguiScheda); cancelAnimationFrame(rafScheda) })
 
+// ── Monumenti sulla mappa: scheda accanto alla miniatura ──
+const monumentoScelto = ref<string | null>(null)
+/** per ogni giornata, l'indice sul percorso del suo arrivo (per sapere quando Michele passa da un monumento) */
+const indiciGiornate = computed(() => {
+  const p = percorso.value
+  if (!p?.giornate?.length) return []
+  const vicino = (lng: number, lat: number, da = 0) => {
+    let best = da, bd = Infinity
+    for (let i = da; i < p.coordinate.length; i++) {
+      const c = p.coordinate[i], d = (c[0] - lng) ** 2 + (c[1] - lat) ** 2
+      if (d < bd) { bd = d; best = i }
+    }
+    return best
+  }
+  let da = 0
+  return p.giornate.map(g => (da = vicino(g.lng, g.lat, da)))
+})
+const monumentoDettaglio = computed(() => {
+  const m = MONUMENTI.find(x => x.id === monumentoScelto.value)
+  const p = percorso.value
+  if (!m || !p) return null
+  let idx = 0, bd = Infinity
+  p.coordinate.forEach((c, i) => { const d = (c[0] - m.lng) ** 2 + (c[1] - m.lat) ** 2; if (d < bd) { bd = d; idx = i } })
+  const c = p.coordinate[idx]
+  const distanza = Math.hypot((c[0] - m.lng) * 111 * Math.cos(m.lat * Math.PI / 180), (c[1] - m.lat) * 111)
+  const ig = indiciGiornate.value.findIndex(i => i >= idx)
+  const giornata = ig >= 0 ? p.giornate[ig] : null
+  const tappa = giornata ? p.tappe.find(t => t.id === giornata.tappa) ?? null : null
+  return { m, giornata, tappa, distanza }
+})
+function scegliMonumento(id: string) {
+  const riapri = monumentoScelto.value !== id
+  chiudiTappa()
+  monumentoScelto.value = riapri ? id : null
+  if (riapri) nextTick(() => posizionaScheda())
+}
+function chiudiMonumento() {
+  monumentoScelto.value = null
+  schedaPos.value = null
+}
+
 function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = false, freccia = false) {
+  monumentoScelto.value = null
   const chiudi = tappaScelta.value === t.id && !daMappa && origineTappa.value === 'lista'
   if (chiudi) { chiudiTappa(); return }
   tappaScelta.value = t.id
@@ -420,7 +465,7 @@ function chiudiTappa() {
         :traccia="tracciaMappa" :etichetta="etichettaMichele" :in-movimento="micheleInMovimento"
         :indice-fatto="fase === 'prima' ? 0 : (avanzamento?.index ?? 0)"
         @apri-media="(items, start) => (lightbox = { items, start })"
-        @tappa="id => scegliTappaId(id, true)" @vista="seguiScheda" />
+        @tappa="id => scegliTappaId(id, true)" @monumento="scegliMonumento" @vista="seguiScheda" />
 
       <div v-if="giornoScelto" class="giorno-mappa">
         <span>
@@ -463,6 +508,35 @@ function chiudiTappa() {
             <button type="button" class="st-freccia" :disabled="!tappaDettaglio.prima" aria-label="Tappa precedente" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima, true, true)">←</button>
             <button type="button" class="st-freccia" :disabled="!tappaDettaglio.dopo" aria-label="Tappa successiva" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo, true, true)">→</button>
             <button type="button" class="st-dettagli" @click="apriDettagliTappa">Tutti i dettagli ↓</button>
+          </footer>
+        </article>
+      </Transition>
+
+      <!-- Scheda del monumento scelto sulla mappa -->
+      <Transition name="scheda">
+        <article v-if="monumentoDettaglio" ref="schedaEl" :key="monumentoDettaglio.m.id"
+          :class="['scheda-tappa', 'scheda-monumento', schedaPos?.sotto ? 'sotto' : 'sopra', schedaPos?.coperto && 'senza-freccia', !schedaPos && 'in-attesa']" aria-live="polite"
+          :style="schedaPos ? { left: schedaPos.left + 'px', top: schedaPos.top + 'px', '--freccia': schedaPos.freccia + 'px' } : {}">
+          <header class="sm-testa">
+            <span class="sm-icona" v-html="monumentoDettaglio.m.svg"></span>
+            <div class="min-w-0">
+              <p class="eyebrow">{{ monumentoDettaglio.m.citta }} · {{ monumentoDettaglio.m.epoca }}</p>
+              <h3 class="st-titolo">{{ monumentoDettaglio.m.nome }}</h3>
+            </div>
+            <button type="button" class="st-chiudi" aria-label="Chiudi la scheda del monumento" @click="chiudiMonumento">✕</button>
+          </header>
+          <p class="sm-testo">{{ monumentoDettaglio.m.testo }}</p>
+          <p v-if="monumentoDettaglio.giornata" class="sm-passaggio">
+            <span class="sm-omino" aria-hidden="true">🥾</span>
+            <span>
+              Michele ci passa il <strong>giorno {{ monumentoDettaglio.giornata.n }}</strong> di cammino<template v-if="monumentoDettaglio.distanza > 2">,
+              a circa {{ fmtN(Math.round(monumentoDettaglio.distanza)) }} km</template>
+              <template v-if="monumentoDettaglio.tappa"> · tappa {{ monumentoDettaglio.tappa.id }}</template>
+            </span>
+          </p>
+          <footer class="st-azioni">
+            <a class="st-freccia sm-link" :href="monumentoDettaglio.m.wiki" target="_blank" rel="noopener">Wikipedia ↗</a>
+            <button v-if="monumentoDettaglio.tappa" type="button" class="st-dettagli" @click="scegliTappa(monumentoDettaglio.tappa, true)">Vedi la tappa</button>
           </footer>
         </article>
       </Transition>
@@ -926,6 +1000,15 @@ function chiudiTappa() {
   --td-bg: #fff;
 }
 .scheda-tappa.in-attesa { visibility: hidden; }
+/* Scheda del monumento: miniatura grande accanto al titolo */
+.sm-testa { display: flex; align-items: flex-start; gap: 0.6rem; }
+.sm-testa .min-w-0 { flex: 1; }
+.sm-testa .eyebrow { margin-bottom: 0.15rem; font-size: 0.66rem; }
+.sm-icona { flex: none; width: 3.4rem; height: 4rem; margin: -0.15rem 0 0 -0.15rem; }
+.sm-icona :deep(svg) { width: 100%; height: 100%; display: block; }
+.sm-testo { font-size: 0.85rem; line-height: 1.45; color: var(--c-tx2); margin-top: 0.35rem; }
+.sm-passaggio { display: flex; gap: 0.4rem; align-items: baseline; font-size: 0.82rem; color: var(--c-tx); margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--c-line); }
+.sm-link { text-decoration: none; width: auto; }
 /* Foto in testa alla scheda: occupa la parte alta e sfuma nel fondo; il testo resta sul fondo pieno */
 .st-foto {
   margin: -0.7rem -0.85rem 0; height: 5.5rem; border-radius: 1rem 1rem 0 0; overflow: hidden; position: relative;

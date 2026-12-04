@@ -4,6 +4,7 @@ import maplibregl, { type Map as MLMap, type Marker, type GeoJSONSource } from '
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Percorso, Posizione, ViaggioMedia } from '../../composables/useViaggioLive'
 import { coordMedia, youtubeId } from '../../composables/useViaggioLive'
+import { MONUMENTI } from './monumenti'
 
 const props = defineProps<{
   percorso: Percorso | null
@@ -19,7 +20,7 @@ const props = defineProps<{
   /** true mentre Michele sta camminando: l'omino sulla mappa muove le gambe */
   inMovimento?: boolean
 }>()
-const emit = defineEmits<{ apriMedia: [gruppo: ViaggioMedia[], indice: number]; tappa: [id: number]; vista: [] }>()
+const emit = defineEmits<{ apriMedia: [gruppo: ViaggioMedia[], indice: number]; tappa: [id: number]; monumento: [id: string]; vista: [] }>()
 
 const ACCENT = '#F05022'
 const el = ref<HTMLDivElement | null>(null)
@@ -37,6 +38,7 @@ const LIMITI_ITALIA: [[number, number], [number, number]] = [[-1, 30], [27, 51.5
 let map: MLMap | null = null
 let markerMichele: Marker | null = null
 let markerMedia: Marker[] = []
+let markerMonumenti: Marker[] = []
 let ro: ResizeObserver | null = null
 
 // Fornitori della mappa in ordine di preferenza. Lo stile viene scaricato e scelto PRIMA di
@@ -260,7 +262,7 @@ function aggiornaMichele() {
       '<span class="tag"><strong>Michele</strong><small></small></span>'
     markerMichele = new maplibregl.Marker({ element: d, anchor: 'bottom' }).setLngLat(ll).addTo(map)
   } else {
-    markerMichele.setLngLat(ll)
+    muoviMichele(ll)
   }
   const d = markerMichele.getElement()
   // Direzione: dallo spostamento rispetto alla posizione precedente, o dalla traccia recente
@@ -273,11 +275,69 @@ function aggiornaMichele() {
   if (verso) d.classList.toggle('indietro', verso < 0)
   ultimaLng = ll[0]
   d.classList.toggle('stimata', props.posizione.stimata)
-  d.classList.toggle('cammina', !!props.inMovimento)
+  d.classList.toggle('cammina', !!props.inMovimento || animMichele !== 0)
   d.querySelector('small')!.textContent = props.etichetta ?? ''
   d.setAttribute('aria-label', `Posizione di Michele${props.etichetta ? ', ' + props.etichetta : ''}`)
   // Non interrompere un'animazione in corso (es. lo zoom di "Segui Michele")
-  if (seguendo.value && !map.isMoving()) map.jumpTo({ center: ll })
+  if (seguendo.value && !map.isMoving() && !animMichele) map.jumpTo({ center: ll })
+}
+
+/** L'omino non salta da un punto all'altro: cammina fino alla nuova posizione (con le gambe che si muovono).
+ *  Un solo requestAnimationFrame che sposta il marker; se arriva un'altra posizione riparte da dove si trova. */
+let animMichele = 0
+let ultimoAggiornamento = 0
+const riduciMovimento = window.matchMedia('(prefers-reduced-motion: reduce)')
+function muoviMichele(a: [number, number]) {
+  if (!map || !markerMichele) return
+  cancelAnimationFrame(animMichele)
+  animMichele = 0
+  // aggiornamenti fitti (la demo li manda a ogni fotogramma): sono già fluidi, si segue la posizione e basta
+  const ora = performance.now(), fitti = ora - ultimoAggiornamento < 500
+  ultimoAggiornamento = ora
+  if (fitti) { markerMichele.setLngLat(a); return }
+  const da = markerMichele.getLngLat()
+  const p0 = map.project(da), p1 = map.project(a)
+  const px = Math.hypot(p1.x - p0.x, p1.y - p0.y)
+  const km = Math.hypot((a[0] - da.lng) * 111 * Math.cos(a[1] * Math.PI / 180), (a[1] - da.lat) * 111)
+  // salti grandi (o movimento ridotto) senza animazione; altrimenti 0,6–2,4 s secondo la distanza a schermo
+  if (riduciMovimento.matches || km > 40 || px < 0.5) { markerMichele.setLngLat(a); return }
+  const durata = Math.min(2400, Math.max(600, px * 12))
+  const t0 = performance.now()
+  const d = markerMichele.getElement()
+  d.classList.add('cammina')
+  const passo = (t: number) => {
+    if (!map || !markerMichele) return
+    const k = Math.min(1, (t - t0) / durata)
+    const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
+    const ll: [number, number] = [da.lng + (a[0] - da.lng) * e, da.lat + (a[1] - da.lat) * e]
+    markerMichele.setLngLat(ll)
+    if (seguendo.value && !map.isMoving()) map.jumpTo({ center: ll })
+    if (k < 1) animMichele = requestAnimationFrame(passo)
+    else { animMichele = 0; d.classList.toggle('cammina', !!props.inMovimento) }
+  }
+  animMichele = requestAnimationFrame(passo)
+}
+
+/** Monumenti lungo il percorso: miniature illustrate, sotto l'omino (che ci passa davanti) */
+function aggiungiMonumenti() {
+  if (!map || markerMonumenti.length) return
+  for (const m of MONUMENTI) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'monumento-marker'
+    b.setAttribute('aria-label', `${m.nome}, ${m.citta}: apri i dettagli`)
+    b.title = m.nome
+    b.innerHTML = m.svg
+    b.addEventListener('click', e => { e.stopPropagation(); emit('monumento', m.id) })
+    markerMonumenti.push(new maplibregl.Marker({ element: b, anchor: 'bottom', offset: [0, -4] }).setLngLat([m.lng, m.lat]).addTo(map))
+  }
+}
+/** posizione a schermo di un monumento (per la scheda): la punta della miniatura */
+function proiettaMonumento(id: string) {
+  const i = MONUMENTI.findIndex(x => x.id === id)
+  const pr = i >= 0 ? proietta(MONUMENTI[i].lng, MONUMENTI[i].lat) : null
+  const alto = markerMonumenti[i]?.getElement().offsetHeight ?? 0
+  return pr && { ...pr, y: pr.y - 4 - alto * 0.85 }
 }
 
 function aggiornaMedia() {
@@ -373,7 +433,7 @@ function spostaDi(dx: number, dy: number) {
   seguendo.value = false
   map.panBy([dx, dy], { duration: 450 })
 }
-defineExpose({ vaiA, inquadraTutto, seguiMichele, inquadraPunti, evidenziaTratto, proietta, spostaDi })
+defineExpose({ vaiA, inquadraTutto, seguiMichele, inquadraPunti, evidenziaTratto, proietta, proiettaMonumento, spostaDi })
 
 let smontato = false
 onMounted(async () => {
@@ -424,6 +484,7 @@ onMounted(async () => {
     aggiornaTraccia()
     aggiornaMichele()
     aggiornaMedia()
+    aggiungiMonumenti()
     if (!pronta.value) { pronta.value = true; inquadraTutto(false) }
   })
   map.on('click', 'tappe-punti', e => {
@@ -436,7 +497,7 @@ onMounted(async () => {
   map.on('mouseenter', 'tappe-punti', () => { map!.getCanvas().style.cursor = 'pointer' })
   map.on('mouseleave', 'tappe-punti', () => { map!.getCanvas().style.cursor = '' })
 })
-onUnmounted(() => { smontato = true; ro?.disconnect(); map?.remove(); map = null; markerMichele = null })
+onUnmounted(() => { smontato = true; cancelAnimationFrame(animMichele); ro?.disconnect(); map?.remove(); map = null; markerMichele = null; markerMonumenti = [] })
 
 // Il percorso può arrivare prima o dopo lo stile della mappa: in entrambi i casi va disegnato.
 watch(() => props.percorso, () => {
@@ -569,6 +630,19 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
   :deep(.michele-marker .corpo), :deep(.michele-marker .gamba), :deep(.michele-marker .braccio) { animation: none !important; }
 }
 
+:deep(.monumento-marker) {
+  /* proporzionato alla mappa come l'omino, ma mai troppo piccolo da toccare */
+  z-index: 1; display: block; padding: 0; border: 0; background: none; cursor: pointer;
+  width: calc(46px * (0.3 + var(--omino-s, 1) * 0.7)); height: calc(54px * (0.3 + var(--omino-s, 1) * 0.7));
+}
+:deep(.monumento-marker svg) {
+  width: 100%; height: 100%; display: block; overflow: visible;
+  transform-origin: 50% 100%; transition: transform .18s ease;
+  filter: drop-shadow(0 1px 0 rgba(255,255,255,.55));
+}
+:deep(.monumento-marker:hover svg), :deep(.monumento-marker.scelto svg) { transform: translateY(-3px) scale(1.12); }
+:deep(.monumento-marker:focus-visible) { outline: 3px solid #F05022; outline-offset: 2px; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { :deep(.monumento-marker svg) { transition: none; } }
 :deep(.media-marker) {
   position: relative; width: 44px; height: 44px; padding: 0; cursor: pointer;
   border-radius: 12px; border: 3px solid #fff; background: #E7E5E4; overflow: visible;

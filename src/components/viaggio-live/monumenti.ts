@@ -1,0 +1,293 @@
+// Monumenti lungo il percorso: miniature illustrate in prospettiva isometrica (SVG generati qui,
+// nessuna immagine esterna) con una breve scheda. Le coordinate sono quelle pubbliche dei monumenti.
+
+export interface Monumento {
+  id: string
+  nome: string
+  citta: string
+  lng: number
+  lat: number
+  /** epoca o anno, breve */
+  epoca: string
+  testo: string
+  wiki: string
+  svg: string
+}
+
+// ── Piccola "geometria" isometrica ─────────────────────────────────────────────
+// Origine (0,0) = centro della base, a terra. X va in basso a destra, Y in basso a sinistra, Z in alto.
+const C = 0.866
+const OUT = '#5B4A3A'
+type Pt = [number, number]
+const P = (x: number, y: number, z: number): Pt => [(x - y) * C, (x + y) * 0.5 - z]
+const f = (n: number) => Math.round(n * 100) / 100
+const pts = (a: Pt[]) => a.map(p => `${f(p[0])},${f(p[1])}`).join(' ')
+const poly = (a: Pt[], fill: string, sw = 0.7) =>
+  `<polygon points="${pts(a)}" fill="${fill}" stroke="${OUT}" stroke-width="${sw}" stroke-linejoin="round"/>`
+
+/** parallelepipedo: [top, faccia sinistra, faccia destra] */
+function box(x0: number, y0: number, z0: number, w: number, d: number, h: number, col: [string, string, string]) {
+  const x1 = x0 + w, y1 = y0 + d, z1 = z0 + h
+  return (
+    poly([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], col[1]) +
+    poly([P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)], col[2]) +
+    poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], col[0])
+  )
+}
+/** piramide su base rettangolare */
+function piramide(x0: number, y0: number, z0: number, w: number, d: number, h: number, col: [string, string]) {
+  const x1 = x0 + w, y1 = y0 + d, apice = P(x0 + w / 2, y0 + d / 2, z0 + h)
+  return poly([P(x0, y1, z0), P(x1, y1, z0), apice], col[0]) + poly([P(x1, y0, z0), P(x1, y1, z0), apice], col[1])
+}
+/** cilindro verticale in coordinate schermo (cx, base y), metà sinistra chiara e destra scura */
+function cilindro(cx: number, b: number, rx: number, h: number, col: [string, string, string]) {
+  const ry = rx * 0.38, t = b - h
+  return (
+    `<path d="M${f(cx - rx)} ${f(t)} L${f(cx - rx)} ${f(b)} A${f(rx)} ${f(ry)} 0 0 0 ${f(cx)} ${f(b + ry)} L${f(cx)} ${f(t + ry)} Z" fill="${col[1]}"/>` +
+    `<path d="M${f(cx)} ${f(t + ry)} L${f(cx)} ${f(b + ry)} A${f(rx)} ${f(ry)} 0 0 0 ${f(cx + rx)} ${f(b)} L${f(cx + rx)} ${f(t)} Z" fill="${col[2]}"/>` +
+    `<path d="M${f(cx - rx)} ${f(t)} L${f(cx - rx)} ${f(b)} A${f(rx)} ${f(ry)} 0 0 0 ${f(cx + rx)} ${f(b)} L${f(cx + rx)} ${f(t)}" fill="none" stroke="${OUT}" stroke-width="0.7"/>` +
+    `<ellipse cx="${f(cx)}" cy="${f(t)}" rx="${f(rx)}" ry="${f(ry)}" fill="${col[0]}" stroke="${OUT}" stroke-width="0.7"/>`
+  )
+}
+/** archetto scuro (finestra/arcata) */
+const arco = (x: number, y: number, w: number, h: number, fill = '#6E5A44') =>
+  `<path d="M${f(x - w / 2)} ${f(y)} L${f(x - w / 2)} ${f(y - h + w / 2)} A${f(w / 2)} ${f(w / 2)} 0 0 1 ${f(x + w / 2)} ${f(y - h + w / 2)} L${f(x + w / 2)} ${f(y)} Z" fill="${fill}"/>`
+const ombra = (rx = 19) => `<ellipse cx="0" cy="2" rx="${rx}" ry="${f(rx * 0.3)}" fill="rgba(0,0,0,.22)"/>`
+const svg = (body: string) => `<svg viewBox="-27 -58 54 63" aria-hidden="true" focusable="false">${body}</svg>`
+
+/** anfiteatro ellittico (Colosseo, Arena): file di arcate sulla facciata curva */
+function anfiteatro(o: { rx: number; h: number; file: number; muro: string; muroScuro: string; cima: string; arena: string; arco: string; rotto?: boolean }) {
+  const { rx, h } = o, ry = rx * 0.42, b = 0
+  const fronte = (z: (x: number) => number) => {
+    const a: Pt[] = []
+    for (let i = 0; i <= 40; i++) { const x = -rx + (2 * rx * i) / 40; a.push([x, b - z(x) + ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2))]) }
+    return a
+  }
+  const altezza = (x: number) => (o.rotto && x > rx * 0.18 ? h - h / o.file - (x > rx * 0.5 ? 1.5 : 0) : h)
+  let s = ombra(rx + 2)
+  // interno: anello delle gradinate e arena
+  s += `<ellipse cx="0" cy="${f(b - h)}" rx="${rx}" ry="${f(ry)}" fill="${o.cima}" stroke="${OUT}" stroke-width="0.7"/>`
+  s += `<ellipse cx="0" cy="${f(b - h + ry * 0.28)}" rx="${f(rx * 0.6)}" ry="${f(ry * 0.55)}" fill="${o.arena}" stroke="${OUT}" stroke-width="0.5"/>`
+  // facciata curva: dal fondo alla cima (eventualmente "spezzata" a destra)
+  const basso = fronte(() => 0), alto = fronte(altezza).reverse()
+  // dove l'anello esterno è crollato si vede l'anello interno, più scuro
+  if (o.rotto) s += `<polygon points="${pts([...basso, ...fronte(() => h).reverse()])}" fill="${o.muroScuro}" stroke="${OUT}" stroke-width="0.7" stroke-linejoin="round"/>`
+  s += `<polygon points="${pts([...basso, ...alto])}" fill="${o.muro}" stroke="${OUT}" stroke-width="0.7" stroke-linejoin="round"/>`
+  // ombreggiatura sul lato destro della curva
+  const bd = basso.filter(p => p[0] >= rx * 0.35), ad = fronte(altezza).filter(p => p[0] >= rx * 0.35).reverse()
+  s += `<polygon points="${pts([...bd, ...ad])}" fill="${o.muroScuro}" opacity="0.55"/>`
+  // arcate
+  const passo = rx / 6.2
+  for (let r = 0; r < o.file; r++) {
+    const z0 = (h / o.file) * r + 1
+    for (let x = -rx + passo * 0.8; x < rx - passo * 0.5; x += passo) {
+      const k = Math.sqrt(Math.max(0, 1 - (x / rx) ** 2))
+      if (k < 0.3 || z0 + h / o.file - 1.2 > altezza(x) + 0.01) continue
+      s += arco(x, b - z0 + ry * k, passo * 0.5 * (0.45 + k * 0.55), h / o.file - 2.2, o.arco)
+    }
+  }
+  return s
+}
+
+// ── Le illustrazioni ───────────────────────────────────────────────────────────
+const PIETRA: [string, string, string] = ['#F4EBDD', '#E2D1B3', '#C6AC86']
+const MARMO: [string, string, string] = ['#FBF8F3', '#ECE5DA', '#D5CBBB']
+const MATTONE: [string, string, string] = ['#E8B08A', '#D08A62', '#AE6A45']
+
+const colosseo = svg(anfiteatro({ rx: 22, h: 21, file: 4, muro: '#E6D3B1', muroScuro: '#B99A6E', cima: '#D9C29B', arena: '#C9A878', arco: '#7A6248', rotto: true }))
+
+const arena = svg((() => {
+  const rx = 23, ry = rx * 0.42, h = 12
+  // l'"Ala": il frammento dell'anello esterno, sul retro a destra
+  const yBack = (x: number) => -h - ry * Math.sqrt(1 - (x / rx) ** 2)
+  let ala = `<polygon points="${pts([[7, yBack(7) + 2], [15, yBack(15) + 2], [15, yBack(15) - 11], [7, yBack(7) - 11]])}" fill="#E9B89A" stroke="${OUT}" stroke-width="0.7"/>`
+  for (const x of [9, 13]) for (const z of [0, 5]) ala += arco(x, yBack(x) - z, 2, 4, '#8A5340')
+  return ombra(rx + 2) + ala + anfiteatro({ rx, h, file: 2, muro: '#EDBFA2', muroScuro: '#C27E5E', cima: '#E3B394', arena: '#D9B98E', arco: '#8A5340' })
+})())
+
+const pisa = svg((() => {
+  let t = ''
+  const rx = 6.2, piani = 6, hp = 6.2
+  t += cilindro(0, 0, rx, piani * hp, MARMO)
+  for (let i = 1; i < piani; i++) {
+    const y = -i * hp
+    t += `<path d="M${-rx} ${f(y)} A${rx} ${f(rx * 0.38)} 0 0 0 ${rx} ${f(y)}" fill="none" stroke="${OUT}" stroke-width="0.45"/>`
+    for (const x of [-4.2, -1.4, 1.4, 4.2]) t += arco(x, y + rx * 0.38 * Math.sqrt(1 - (x / rx) ** 2) - 0.6, 1.5, 4, x > 0 ? '#9C8F7C' : '#B3A895')
+  }
+  t += cilindro(0, -piani * hp, rx * 0.72, 5, MARMO)
+  t += arco(-1.6, -piani * hp + 1.2, 1.4, 3.2, '#9C8F7C') + arco(1.6, -piani * hp + 1.2, 1.4, 3.2, '#8C7F6C')
+  return ombra(13) + `<g transform="rotate(6)">${t}</g>`
+})())
+
+const mole = svg(
+  ombra(15) +
+  box(-8, -8, 0, 16, 16, 12, ['#EFE3CC', '#E0CDAA', '#C4AA80']) +
+  // colonnato in facciata
+  [-6, -3, 0, 3, 6].map(x => arco(...P(x, 8, 0.6) as [number, number], 1.6, 7, '#9A7F5C')).join('') +
+  box(-6.5, -6.5, 12, 13, 13, 3, ['#E6D6BA', '#D2BC96', '#B59A70']) +
+  piramide(-6.5, -6.5, 15, 13, 13, 24, ['#C9C2B6', '#A59D90']) +
+  box(-1.2, -1.2, 35, 2.4, 2.4, 3, ['#EEE9E0', '#D8D1C4', '#BBB2A3']) +
+  `<line x1="0" y1="${f(P(0, 0, 38)[1])}" x2="0" y2="${f(P(0, 0, 49)[1])}" stroke="${OUT}" stroke-width="0.9"/>` +
+  `<circle cx="0" cy="${f(P(0, 0, 50)[1])}" r="1.6" fill="#E8B23A" stroke="${OUT}" stroke-width="0.5"/>`
+)
+
+const duomoMilano = svg((() => {
+  let s = ombra(19) + box(-10, -12, 0, 20, 22, 13, MARMO)
+  // facciata a capanna con guglie
+  const g = (x: number, y: number, z: number, h: number) => {
+    const [sx, sy] = P(x, y, z)
+    return `<polygon points="${f(sx - 0.9)},${f(sy)} ${f(sx + 0.9)},${f(sy)} ${f(sx)},${f(sy - h)}" fill="#F4EEE6" stroke="${OUT}" stroke-width="0.5"/>`
+  }
+  s += poly([P(-10, 10, 13), P(10, 10, 13), P(0, 10, 21)], '#F1EBE2')
+  for (const x of [-10, -5, 5, 10]) s += g(x, 10, 13, 7)
+  for (const y of [-12, -6, 0, 6]) s += g(10, y, 13, 6)
+  for (const x of [-7, -2, 3, 8]) s += arco(...P(x, 10, 0.5) as [number, number], 2, 7, '#B9AE9E')
+  // tiburio e guglia maggiore con la Madonnina
+  s += box(-3, -4, 13, 6, 6, 6, MARMO) + piramide(-3, -4, 19, 6, 6, 9, ['#F4EEE6', '#DDD4C6'])
+  const [mx, my] = P(0, -1, 28)
+  s += `<line x1="${f(mx)}" y1="${f(my)}" x2="${f(mx)}" y2="${f(my - 10)}" stroke="${OUT}" stroke-width="1"/>`
+  s += `<circle cx="${f(mx)}" cy="${f(my - 11)}" r="1.8" fill="#E8B23A" stroke="${OUT}" stroke-width="0.5"/>`
+  return s
+})())
+
+const orvieto = svg((() => {
+  let s = ombra(19) + box(-11, -10, 0, 22, 18, 14, ['#E9E2D6', '#EDE6DA', '#BFB6A8'])
+  // fianco a fasce bianche e scure (basalto e travertino)
+  for (let z = 1.5; z < 14; z += 3) s += poly([P(11, -10, z), P(11, 8, z), P(11, 8, z + 1.3), P(11, -10, z + 1.3)], '#55504A', 0)
+  // facciata: tre cuspidi, mosaici dorati, rosone
+  const fr = (x: number, z: number): Pt => P(x, 8, z)
+  s += poly([fr(-11, 0), fr(-11, 22), fr(-7, 30), fr(-3.5, 23), fr(0, 36), fr(3.5, 23), fr(7, 30), fr(11, 22), fr(11, 0)], '#F3ECDF')
+  s += poly([fr(-2.2, 24), fr(0, 32), fr(2.2, 24)], '#E8B23A', 0.4)
+  s += poly([fr(-8.5, 21), fr(-7, 26.5), fr(-5.5, 21)], '#E8B23A', 0.4) + poly([fr(5.5, 21), fr(7, 26.5), fr(8.5, 21)], '#E8B23A', 0.4)
+  const [rx, ry] = fr(0, 17)
+  s += `<circle cx="${f(rx)}" cy="${f(ry)}" r="3" fill="#C8553A" stroke="${OUT}" stroke-width="0.5"/><circle cx="${f(rx)}" cy="${f(ry)}" r="1.2" fill="#E8B23A"/>`
+  for (const x of [-6, 0, 6]) s += arco(...fr(x, 0.4), x ? 2.6 : 3.2, x ? 8 : 10, '#8E7A62')
+  for (const x of [-11, -3.6, 3.6, 11]) { const [px, py] = fr(x, 0); s += `<rect x="${f(px - 0.7)}" y="${f(py - 25)}" width="1.4" height="25" fill="#E2D6C2" stroke="${OUT}" stroke-width="0.4"/>` }
+  return s
+})())
+
+const mangia = svg(
+  ombra(18) +
+  // Palazzo Pubblico, basso, con merli
+  box(-4, 2, 0, 18, 7, 9, MATTONE) +
+  [0, 3, 6, 9, 12].map(x => box(x - 4, 8, 9, 1.6, 1, 1.5, MATTONE)).join('') +
+  [-1, 4, 9].map(x => arco(...P(x, 9, 2) as [number, number], 1.6, 3.4, '#7A4A33')).join('') +
+  // la torre: fusto in mattoni, coronamento in pietra, cella campanaria
+  box(-11, -2, 0, 5, 5, 34, MATTONE) +
+  box(-11.8, -2.8, 34, 6.6, 6.6, 4, PIETRA) +
+  box(-10.6, -1.6, 38, 4.2, 4.2, 4.5, PIETRA) +
+  arco(...P(-8.5, 2.6, 38.6) as [number, number], 1.6, 3.4, '#7A6248') +
+  piramide(-10.6, -1.6, 42.5, 4.2, 4.2, 3.5, ['#D9C9AA', '#B99E74'])
+)
+
+const faroLeuca = svg(
+  `<ellipse cx="0" cy="2" rx="21" ry="6" fill="#9CC3D8" opacity="0.6"/>` +
+  `<path d="M-15 2 Q-14 -5 -6 -6 L7 -6 Q15 -5 16 2 Q0 6 -15 2 Z" fill="#B7A68A" stroke="${OUT}" stroke-width="0.7"/>` +
+  `<path d="M-6 -6 L7 -6 Q12 -5 13 -1 Q0 1 -9 -2 Z" fill="#CDBE9F"/>` +
+  `<path d="M-4.6 -6 L-3 -40 L3 -40 L4.6 -6 Z" fill="#FBF8F3" stroke="${OUT}" stroke-width="0.7" stroke-linejoin="round"/>` +
+  `<path d="M0 -40 L3 -40 L4.6 -6 L0.6 -5 Z" fill="#DDD5C8"/>` +
+  `<rect x="-5" y="-42" width="10" height="2.2" rx="0.6" fill="#E9E3D8" stroke="${OUT}" stroke-width="0.6"/>` +
+  `<rect x="-2.6" y="-47.5" width="5.2" height="5.5" fill="#FFD27A" stroke="${OUT}" stroke-width="0.6"/>` +
+  `<path d="M-3.4 -47.5 Q0 -53 3.4 -47.5 Z" fill="#6F6A63" stroke="${OUT}" stroke-width="0.6"/>` +
+  `<circle cx="0" cy="-44.7" r="5.5" fill="#FFD27A" opacity="0.35"/>` +
+  [-30, -22, -14].map(y => `<rect x="-0.9" y="${y}" width="1.8" height="2.6" rx="0.4" fill="#8E8576"/>`).join('')
+)
+
+const lanterna = svg(
+  `<path d="M-14 2 Q-13 -6 -5 -7 L6 -7 Q14 -6 15 2 Q0 6 -14 2 Z" fill="#A99B85" stroke="${OUT}" stroke-width="0.7"/>` +
+  box(-4.5, -4.5, 6, 9, 9, 18, PIETRA) +
+  box(-5.2, -5.2, 24, 10.4, 10.4, 1.6, PIETRA) +
+  box(-3.8, -3.8, 25.6, 7.6, 7.6, 15, PIETRA) +
+  box(-4.4, -4.4, 40.6, 8.8, 8.8, 1.4, PIETRA) +
+  box(-2, -2, 42, 4, 4, 4.5, ['#FFD27A', '#FFD27A', '#F0B94F']) +
+  piramide(-2.4, -2.4, 46.5, 4.8, 4.8, 3.2, ['#6F6A63', '#57524C']) +
+  `<circle cx="0" cy="${f(P(0, 0, 44)[1])}" r="5" fill="#FFD27A" opacity="0.35"/>` +
+  [12, 18, 31, 36].map(z => arco(...P(-1, 4.5, z) as [number, number], 1.3, 2.6, '#7A6248')).join('')
+)
+
+const sassi = svg((() => {
+  const T: [string, string, string] = ['#EEDDB5', '#DCC493', '#BC9F6C']
+  const T2: [string, string, string] = ['#E6D2A3', '#D0B57F', '#AF915C']
+  let s = ombra(20)
+  // casette di tufo accatastate sul pendio (dal fondo al davanti)
+  const case_: [number, number, number, number, number, number, [string, string, string]][] = [
+    [-12, -12, 10, 7, 7, 6, T2], [-4, -13, 12, 7, 6, 6, T], [4, -12, 9, 7, 7, 6, T2],
+    [-13, -4, 5, 7, 7, 6, T], [-5, -5, 6, 8, 6, 6, T2], [4, -4, 4, 7, 6, 6, T],
+    [-12, 4, 0, 7, 7, 6, T2], [-4, 3, 0, 7, 7, 6, T], [4, 3, 0, 8, 6, 5, T2],
+  ]
+  for (const [x, y, z, w, d, h, c] of case_) {
+    if (z > 0) s += box(x, y, 0, w, d, z, ['#C9B07E', '#BFA470', '#A2875A'])
+    s += box(x, y, z, w, d, h, c)
+    s += arco(...P(x + w / 2, y + d, z + 0.3) as [number, number], 1.6, 3.4, '#6E5A44')
+  }
+  // campanile
+  s += box(-1, -14, 18, 3.4, 3.4, 9, T) + piramide(-1, -14, 27, 3.4, 3.4, 3.5, ['#C8553A', '#A6432C'])
+  return s
+})())
+
+const vesuvio = svg(
+  ombra(23) +
+  `<path d="M-24 2 Q-14 -10 -9 -22 Q-6 -27 -3 -24 L1 -27 Q4 -28 6 -24 Q12 -12 24 2 Q0 7 -24 2 Z" fill="#8F8070" stroke="${OUT}" stroke-width="0.7" stroke-linejoin="round"/>` +
+  `<path d="M1 -27 Q4 -28 6 -24 Q12 -12 24 2 Q12 4 4 4 Q8 -10 1 -27 Z" fill="#76685A"/>` +
+  `<path d="M-24 2 Q-18 -6 -13 -9 Q-6 -4 2 -7 Q12 -9 19 -3 Q21 0 24 2 Q0 7 -24 2 Z" fill="#8FA36A" stroke="${OUT}" stroke-width="0.6"/>` +
+  `<path d="M-3 -24 L1 -27 Q4 -28 6 -24 Q2 -22.5 -3 -24 Z" fill="#5F544A"/>` +
+  `<path d="M2 -30 Q-1 -34 2 -37 Q4 -41 8 -39 Q12 -42 14 -38 Q18 -37 16 -33 Q15 -30 10 -31 Q6 -28 2 -30 Z" fill="#EDEAE5" stroke="#A39E96" stroke-width="0.6" opacity="0.95"/>`
+)
+
+export const MONUMENTI: Monumento[] = [
+  {
+    id: 'faro-leuca', nome: 'Faro di Santa Maria di Leuca', citta: 'Castrignano del Capo', lng: 18.3586, lat: 39.7962, epoca: '1866',
+    testo: 'Alto 47 metri, è uno dei fari più importanti d\'Italia e segna il punto in cui si incontrano lo Ionio e l\'Adriatico. Qui, alla fine della terra, comincia il viaggio.',
+    wiki: 'https://it.wikipedia.org/wiki/Faro_di_Santa_Maria_di_Leuca', svg: faroLeuca,
+  },
+  {
+    id: 'sassi-matera', nome: 'Sassi di Matera', citta: 'Matera', lng: 16.6110, lat: 40.6664, epoca: 'dalla preistoria',
+    testo: 'Case, chiese e botteghe scavate nel tufo e abitate da migliaia di anni. Patrimonio dell\'UNESCO dal 1993, Capitale europea della cultura nel 2019.',
+    wiki: 'https://it.wikipedia.org/wiki/Sassi_di_Matera', svg: sassi,
+  },
+  {
+    id: 'vesuvio', nome: 'Vesuvio', citta: 'tra Napoli e Pompei', lng: 14.4260, lat: 40.8213, epoca: 'eruzione del 79 d.C.',
+    testo: 'L\'unico vulcano attivo dell\'Europa continentale. L\'eruzione del 79 d.C. seppellì Pompei ed Ercolano: il cammino passa proprio ai suoi piedi.',
+    wiki: 'https://it.wikipedia.org/wiki/Vesuvio', svg: vesuvio,
+  },
+  {
+    id: 'colosseo', nome: 'Colosseo', citta: 'Roma', lng: 12.4922, lat: 41.8902, epoca: '72–80 d.C.',
+    testo: 'L\'Anfiteatro Flavio, il più grande mai costruito dai Romani: ospitava tra 50.000 e 70.000 spettatori. È il simbolo di Roma e una delle sette meraviglie del mondo moderno.',
+    wiki: 'https://it.wikipedia.org/wiki/Colosseo', svg: colosseo,
+  },
+  {
+    id: 'duomo-orvieto', nome: 'Duomo di Orvieto', citta: 'Orvieto', lng: 12.1136, lat: 42.7173, epoca: 'dal 1290',
+    testo: 'La facciata gotica brilla di mosaici dorati; i fianchi alternano fasce di basalto scuro e travertino chiaro. Domina la rupe di tufo su cui sorge la città.',
+    wiki: 'https://it.wikipedia.org/wiki/Duomo_di_Orvieto', svg: orvieto,
+  },
+  {
+    id: 'torre-mangia', nome: 'Torre del Mangia', citta: 'Siena', lng: 11.3319, lat: 43.3183, epoca: '1338–1348',
+    testo: 'Svetta per 88 metri accanto al Palazzo Pubblico, su Piazza del Campo, dove si corre il Palio. Il nome viene dal suo primo campanaro, detto "Mangiaguadagni".',
+    wiki: 'https://it.wikipedia.org/wiki/Torre_del_Mangia', svg: mangia,
+  },
+  {
+    id: 'torre-pisa', nome: 'Torre di Pisa', citta: 'Pisa', lng: 10.3966, lat: 43.7230, epoca: '1173–1372',
+    testo: 'Il campanile del Duomo cominciò a pendere già durante la costruzione, per il terreno cedevole. Oggi è inclinata di circa 4 gradi ed è stata messa in sicurezza.',
+    wiki: 'https://it.wikipedia.org/wiki/Torre_di_Pisa', svg: pisa,
+  },
+  {
+    id: 'lanterna', nome: 'Lanterna di Genova', citta: 'Genova', lng: 8.9047, lat: 44.4042, epoca: '1543',
+    testo: 'Il simbolo di Genova: con 77 metri (117 contando lo scoglio) è il faro tradizionale più alto del Mediterraneo, e ancora oggi guida le navi nel porto.',
+    wiki: 'https://it.wikipedia.org/wiki/Lanterna_di_Genova', svg: lanterna,
+  },
+  {
+    id: 'mole', nome: 'Mole Antonelliana', citta: 'Torino', lng: 7.6932, lat: 45.0690, epoca: '1863–1889',
+    testo: 'Nata come sinagoga, con i suoi 167 metri è stata a lungo l\'edificio in muratura più alto d\'Europa. Oggi ospita il Museo nazionale del cinema.',
+    wiki: 'https://it.wikipedia.org/wiki/Mole_Antonelliana', svg: mole,
+  },
+  {
+    id: 'duomo-milano', nome: 'Duomo di Milano', citta: 'Milano', lng: 9.1919, lat: 45.4642, epoca: 'dal 1386',
+    testo: 'Quasi sei secoli di cantiere, marmo di Candoglia e 135 guglie. Sulla più alta brilla la Madonnina dorata, il simbolo della città.',
+    wiki: 'https://it.wikipedia.org/wiki/Duomo_di_Milano', svg: duomoMilano,
+  },
+  {
+    id: 'arena', nome: 'Arena di Verona', citta: 'Verona', lng: 10.9942, lat: 45.4390, epoca: 'I secolo d.C.',
+    testo: 'Uno degli anfiteatri romani meglio conservati, in pietra rosa della Valpolicella: d\'estate ospita la stagione lirica. Qui, a Verona, il viaggio arriva.',
+    wiki: 'https://it.wikipedia.org/wiki/Arena_di_Verona', svg: arena,
+  },
+]
