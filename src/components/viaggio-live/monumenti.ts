@@ -226,12 +226,20 @@ const sassi = svg((() => {
 })())
 
 const vesuvio = svg(
-  ombra(23) +
-  `<path d="M-24 2 Q-14 -10 -9 -22 Q-6 -27 -3 -24 L1 -27 Q4 -28 6 -24 Q12 -12 24 2 Q0 7 -24 2 Z" fill="#8F8070" stroke="${OUT}" stroke-width="0.7" stroke-linejoin="round"/>` +
-  `<path d="M1 -27 Q4 -28 6 -24 Q12 -12 24 2 Q12 4 4 4 Q8 -10 1 -27 Z" fill="#76685A"/>` +
-  `<path d="M-24 2 Q-18 -6 -13 -9 Q-6 -4 2 -7 Q12 -9 19 -3 Q21 0 24 2 Q0 7 -24 2 Z" fill="#8FA36A" stroke="${OUT}" stroke-width="0.6"/>` +
-  `<path d="M-3 -24 L1 -27 Q4 -28 6 -24 Q2 -22.5 -3 -24 Z" fill="#5F544A"/>` +
-  `<path d="M2 -30 Q-1 -34 2 -37 Q4 -41 8 -39 Q12 -42 14 -38 Q18 -37 16 -33 Q15 -30 10 -31 Q6 -28 2 -30 Z" fill="#EDEAE5" stroke="#A39E96" stroke-width="0.6" opacity="0.95"/>`
+  ombra(20) +
+  // cono principale, con il Monte Somma più basso a sinistra
+  `<path d="M-21 2 Q-17 -9 -12 -14 Q-9 -19 -6 -17 L-3 -31 Q0 -33.5 3 -31 Q10 -12 21 2 Q0 7 -21 2 Z" fill="#C9AE8D" stroke="${OUT}" stroke-width="0.8" stroke-linejoin="round"/>` +
+  `<path d="M0 -32.6 Q1.6 -33 3 -31 Q10 -12 21 2 Q12 4.5 5 5 Q8 -12 0 -32.6 Z" fill="#A08367"/>` +
+  `<path d="M-21 2 Q-17 -9 -12 -14 Q-9 -19 -6 -17 Q-10 -8 -11 3.5 Q-17 3.3 -21 2 Z" fill="#B39878"/>` +
+  // boschi alle pendici
+  `<path d="M-21 2 Q-16 -4 -10 -5 Q-3 -2 4 -5 Q12 -6 17 -2 Q19 0 21 2 Q0 7 -21 2 Z" fill="#9DB574" stroke="${OUT}" stroke-width="0.6"/>` +
+  // cratere che brilla e due colate
+  `<path d="M-3 -31 Q0 -33.5 3 -31 Q0 -29.6 -3 -31 Z" fill="#F05022" stroke="${OUT}" stroke-width="0.6"/>` +
+  `<path d="M-0.6 -30.4 Q-2.2 -24 -1.2 -18 Q-0.4 -21 0.4 -24 Z" fill="#F07A3A"/>` +
+  `<path d="M1.6 -30.2 Q4 -24.5 4.2 -19.5 Q2.8 -22 1.2 -25 Z" fill="#F07A3A"/>` +
+  `<ellipse cx="0" cy="-31.6" rx="5.5" ry="2.6" fill="#F05022" opacity="0.25"/>` +
+  // pennacchio di fumo
+  `<path d="M-1 -35 Q-5 -38 -2.5 -41.5 Q-3 -46.5 2 -46.5 Q4 -51 9 -49 Q14 -50.5 15 -46 Q19.5 -45 17.5 -41 Q17.5 -37 12.5 -37.5 Q9 -34.5 5 -36.5 Q2 -33.5 -1 -35 Z" fill="#E6E2DC" stroke="#6F6A63" stroke-width="0.8"/>`
 )
 
 export const MONUMENTI: Monumento[] = [

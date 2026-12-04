@@ -638,7 +638,8 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 :deep(.monumento-marker svg) {
   width: 100%; height: 100%; display: block; overflow: visible;
   transform-origin: 50% 100%; transition: transform .18s ease;
-  filter: drop-shadow(0 1px 0 rgba(255,255,255,.55));
+  /* bordino chiaro tutto intorno: la miniatura si stacca dalla mappa (chiara, scura o satellite) */
+  filter: drop-shadow(1px 0 0 rgba(255,255,255,.85)) drop-shadow(-1px 0 0 rgba(255,255,255,.85)) drop-shadow(0 -1px 0 rgba(255,255,255,.85)) drop-shadow(0 1px 0 rgba(255,255,255,.85));
 }
 :deep(.monumento-marker:hover svg), :deep(.monumento-marker.scelto svg) { transform: translateY(-3px) scale(1.12); }
 :deep(.monumento-marker:focus-visible) { outline: 3px solid #F05022; outline-offset: 2px; border-radius: 8px; }
