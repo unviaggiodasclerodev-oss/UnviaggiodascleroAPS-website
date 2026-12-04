@@ -1,5 +1,5 @@
 <script setup>
-// Indicatore di lettura: Michele (testa vera, corpo da escursionista con zaino e bastoncino)
+// Indicatore di lettura: un escursionista stilizzato (cappello, zaino e bastoncino)
 // cammina lungo un sentiero tratteggiato sotto l'header, da sinistra (inizio pagina)
 // a destra (fine pagina). Muove le gambe solo mentre si scorre; scorrendo verso l'alto si gira.
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
@@ -109,8 +109,12 @@ onUnmounted(() => {
           <rect x="19" y="20" width="4" height="13" rx="2" fill="#E3B48C" />
           <rect x="18.4" y="18.5" width="5.2" height="5.5" rx="2" fill="#2F6FD1" />
         </g>
-        <!-- testa: ritaglio dal ritratto di Michele (foto prova.png), vista frontale -->
-        <image href="/images/michele-testa.png?v=2" x="9.1" y="-17" width="23.2" height="33.5" />
+        <!-- testa stilizzata con cappello da trekking (guarda nella direzione di marcia) -->
+        <circle cx="21" cy="6" r="8" fill="#E3B48C" />
+        <circle cx="25.6" cy="5.2" r="1" fill="#3B3B3B" />
+        <path d="M23.5 9.6 Q25.5 10.8 27.2 9.4" stroke="#8A5A3C" stroke-width="0.9" fill="none" stroke-linecap="round" />
+        <path d="M12.6 3 Q13 -5.5 21 -5.5 Q29 -5.5 29.4 3 Z" fill="#6B7A3A" />
+        <rect x="10" y="1.6" width="22" height="2.6" rx="1.3" fill="#56632E" />
       </svg>
     </div>
   </div>
