@@ -16,8 +16,10 @@ const props = defineProps<{
   traccia?: [number, number][]
   /** testo sotto "Michele" nel segnaposto, es. "aggiornata 5 min fa" */
   etichetta?: string
+  /** true mentre Michele sta camminando: l'omino sulla mappa muove le gambe */
+  inMovimento?: boolean
 }>()
-const emit = defineEmits<{ apriMedia: [gruppo: ViaggioMedia[], indice: number] }>()
+const emit = defineEmits<{ apriMedia: [gruppo: ViaggioMedia[], indice: number]; tappa: [id: number] }>()
 
 const ACCENT = '#F05022'
 const el = ref<HTMLDivElement | null>(null)
@@ -143,6 +145,7 @@ function aggiungiLayer() {
     map.addSource('percorso', { type: 'geojson', data: lineaGeo(p.coordinate) })
     map.addSource('fatto', { type: 'geojson', data: lineaGeo(p.coordinate.slice(0, Math.max(2, props.indiceFatto + 1))) })
     map.addSource('traccia', { type: 'geojson', data: lineaGeo(props.traccia ?? []) })
+    map.addSource('tratto', { type: 'geojson', data: lineaGeo(trattoEvidenziato) })
     map.addSource('tappe', {
       type: 'geojson',
       data: {
@@ -158,6 +161,10 @@ function aggiungiLayer() {
   map.addLayer({ id: 'percorso-alone', type: 'line', source: 'percorso',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: { 'line-color': props.dark && !satellite.value ? '#000' : '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 4, 10, 8], 'line-opacity': satellite.value ? 0.85 : 0.7 } })
+  // Tratto della tappa scelta: fascia arancione larga e tenue sotto la linea
+  map.addLayer({ id: 'percorso-tratto', type: 'line', source: 'tratto',
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': ACCENT, 'line-opacity': 0.28, 'line-blur': 2, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 8, 10, 13] } })
   // Percorso ancora da fare: tratteggiato
   map.addLayer({ id: 'percorso-da-fare', type: 'line', source: 'percorso',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -204,6 +211,21 @@ function aggiornaTraccia() {
   src?.setData(lineaGeo(props.traccia ?? []))
 }
 
+// Segnaposto di Michele: un escursionista stilizzato (cappello, zaino, bastoncino) che cammina
+// quando Michele si sta muovendo e guarda nella direzione di marcia.
+const OMINO_SVG = `<svg class="corpo" viewBox="0 -7 40 63" aria-hidden="true">
+  <g class="gamba gamba-b"><rect x="17.6" y="34" width="4.8" height="18" rx="2.2" fill="#D9A77F"/><rect x="16.8" y="32" width="6.4" height="8" rx="2" fill="#B9A77A"/><rect x="17" y="50.5" width="8.5" height="4.5" rx="1.8" fill="#2F2F2F"/></g>
+  <g class="braccio braccio-b"><rect x="19" y="20" width="4" height="13" rx="2" fill="#C9956D"/></g>
+  <rect x="5.5" y="15" width="10.5" height="19" rx="3.2" fill="#B3262E"/><rect x="6.5" y="12.5" width="8.5" height="5" rx="2.2" fill="#8F1D24"/><rect x="4.6" y="25" width="3" height="7" rx="1.2" fill="#8F1D24"/>
+  <rect x="14" y="17.5" width="13" height="17.5" rx="4" fill="#2F6FD1"/><path d="M15.5 19.5 L21.5 29" stroke="#8F1D24" stroke-width="2" stroke-linecap="round"/>
+  <g class="gamba gamba-a"><rect x="17.6" y="34" width="4.8" height="18" rx="2.2" fill="#E3B48C"/><rect x="16.8" y="32" width="6.4" height="8" rx="2" fill="#C8B88A"/><rect x="17" y="50.5" width="8.5" height="4.5" rx="1.8" fill="#3B3B3B"/></g>
+  <rect x="18.2" y="13" width="5" height="6" rx="2" fill="#E3B48C"/>
+  <g class="braccio braccio-a"><line x1="23" y1="32" x2="29" y2="55" stroke="#5A5A5A" stroke-width="1.3" stroke-linecap="round"/><rect x="19" y="20" width="4" height="13" rx="2" fill="#E3B48C"/><rect x="18.4" y="18.5" width="5.2" height="5.5" rx="2" fill="#2F6FD1"/></g>
+  <circle cx="21" cy="6" r="8" fill="#E3B48C"/><circle cx="25.6" cy="5.2" r="1" fill="#3B3B3B"/>
+  <path d="M23.5 9.6 Q25.5 10.8 27.2 9.4" stroke="#8A5A3C" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+  <path d="M12.6 3 Q13 -5.5 21 -5.5 Q29 -5.5 29.4 3 Z" fill="#6B7A3A"/><rect x="10" y="1.6" width="22" height="2.6" rx="1.3" fill="#56632E"/>
+</svg>`
+let ultimaLng: number | null = null
 function aggiornaMichele() {
   if (!map || !props.posizione) return
   const ll: [number, number] = [props.posizione.lng, props.posizione.lat]
@@ -211,14 +233,24 @@ function aggiornaMichele() {
     const d = document.createElement('div')
     d.className = 'michele-marker'
     d.innerHTML =
-      '<span class="pulse"></span><span class="dot"><span class="core"></span></span>' +
+      '<span class="pulse"></span><span class="ombra"></span>' + OMINO_SVG +
       '<span class="tag"><strong>Michele</strong><small></small></span>'
-    markerMichele = new maplibregl.Marker({ element: d }).setLngLat(ll).addTo(map)
+    markerMichele = new maplibregl.Marker({ element: d, anchor: 'bottom' }).setLngLat(ll).addTo(map)
   } else {
     markerMichele.setLngLat(ll)
   }
   const d = markerMichele.getElement()
+  // Direzione: dallo spostamento rispetto alla posizione precedente, o dalla traccia recente
+  let verso = 0
+  if (ultimaLng != null && Math.abs(ll[0] - ultimaLng) > 1e-5) verso = ll[0] - ultimaLng
+  else if ((props.traccia?.length ?? 0) > 1) {
+    const t = props.traccia!, a = t[Math.max(0, t.length - 6)], b = t[t.length - 1]
+    if (Math.abs(b[0] - a[0]) > 1e-5) verso = b[0] - a[0]
+  }
+  if (verso) d.classList.toggle('indietro', verso < 0)
+  ultimaLng = ll[0]
   d.classList.toggle('stimata', props.posizione.stimata)
+  d.classList.toggle('cammina', !!props.inMovimento)
   d.querySelector('small')!.textContent = props.etichetta ?? ''
   d.setAttribute('aria-label', `Posizione di Michele${props.etichetta ? ', ' + props.etichetta : ''}`)
   // Non interrompere un'animazione in corso (es. lo zoom di "Segui Michele")
@@ -293,7 +325,14 @@ function inquadraPunti(coords: [number, number][]) {
   const mobile = el.value!.clientWidth < 640
   map.fitBounds(b, { padding: mobile ? { top: 90, bottom: 80, left: 30, right: 60 } : 80, maxZoom: 15, duration: 900 })
 }
-defineExpose({ vaiA, inquadraTutto, seguiMichele, inquadraPunti })
+/** Evidenzia il tratto di una tappa (null = nessuno) e lo inquadra */
+let trattoEvidenziato: [number, number][] = []
+function evidenziaTratto(coords: [number, number][] | null) {
+  trattoEvidenziato = coords ?? []
+  ;(map?.getSource('tratto') as GeoJSONSource | undefined)?.setData(lineaGeo(trattoEvidenziato))
+  if (coords && coords.length > 1) inquadraPunti(coords)
+}
+defineExpose({ vaiA, inquadraTutto, seguiMichele, inquadraPunti, evidenziaTratto })
 
 let smontato = false
 onMounted(async () => {
@@ -342,7 +381,9 @@ onMounted(async () => {
   map.on('click', 'tappe-punti', e => {
     const f = e.features?.[0]
     const c = (f?.geometry as { coordinates?: number[] } | undefined)?.coordinates
-    if (c) vaiA(c[0], c[1], 10)
+    const id = Number((f?.properties as { id?: number } | undefined)?.id)
+    if (id) emit('tappa', id)
+    else if (c) vaiA(c[0], c[1], 10)
   })
   map.on('mouseenter', 'tappe-punti', () => { map!.getCanvas().style.cursor = 'pointer' })
   map.on('mouseleave', 'tappe-punti', () => { map!.getCanvas().style.cursor = '' })
@@ -358,7 +399,7 @@ watch(() => props.percorso, () => {
 })
 watch(() => props.indiceFatto, aggiornaFatto)
 watch(() => props.traccia, aggiornaTraccia)
-watch(() => props.etichetta, aggiornaMichele)
+watch(() => [props.etichetta, props.inMovimento], aggiornaMichele)
 watch(() => props.posizione, () => { aggiornaMichele(); aggiornaFatto() })
 watch(() => [props.media, props.percorso] as const, aggiornaMedia)
 let richiestaStile = 0
@@ -439,20 +480,31 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 .azione.attiva { background: #F05022; color: #fff; border-color: #F05022; }
 .azione.attiva span { background: #fff; }
 
-:deep(.michele-marker) { position: relative; width: 30px; height: 30px; z-index: 10; pointer-events: none; }
-:deep(.michele-marker .dot) {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  border-radius: 999px; background: #F05022;
-  border: 4px solid #fff; box-shadow: 0 0 0 2px #F05022, 0 6px 16px rgba(0,0,0,.35);
+:deep(.michele-marker) { position: relative; width: 34px; height: 54px; z-index: 10; pointer-events: none; }
+:deep(.michele-marker .corpo) {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 3px 4px rgba(0,0,0,.35));
 }
-:deep(.michele-marker .core) { width: 8px; height: 8px; border-radius: 999px; background: #fff; }
+:deep(.michele-marker.indietro .corpo) { transform: scaleX(-1); }
+:deep(.michele-marker .gamba) { transform-box: view-box; transform-origin: 20px 35px; }
+:deep(.michele-marker .braccio) { transform-box: view-box; transform-origin: 21px 21px; }
+:deep(.michele-marker.cammina .corpo) { animation: omino-bob .6s ease-in-out infinite; }
+:deep(.michele-marker.cammina.indietro .corpo) { animation-name: omino-bob-indietro; }
+:deep(.michele-marker.cammina .gamba-a), :deep(.michele-marker.cammina .braccio-b) { animation: omino-passo .6s ease-in-out infinite alternate; }
+:deep(.michele-marker.cammina .gamba-b), :deep(.michele-marker.cammina .braccio-a) { animation: omino-passo .6s ease-in-out infinite alternate-reverse; }
+/* ai piedi: ombra e alone pulsante arancione (il "live") */
+:deep(.michele-marker .ombra) {
+  position: absolute; left: 50%; bottom: -3px; width: 26px; height: 8px; transform: translateX(-50%);
+  border-radius: 50%; background: rgba(240,80,34,.55); box-shadow: 0 0 0 2px #fff;
+}
 :deep(.michele-marker .pulse) {
-  position: absolute; inset: -16px; border-radius: 999px; background: rgba(240,80,34,.4);
+  position: absolute; left: 50%; bottom: -15px; width: 60px; height: 32px; margin-left: -30px;
+  border-radius: 50%; background: rgba(240,80,34,.4);
   animation: michele-pulse 1.8s ease-out infinite;
 }
-/* Etichetta sopra il puntino: "Michele · aggiornata 5 min fa" */
+/* Etichetta sopra l'omino: "Michele · aggiornata 5 min fa" */
 :deep(.michele-marker .tag) {
-  position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%);
+  position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; white-space: nowrap;
   background: #1C1917; color: #fff; border-radius: 10px; padding: 5px 10px 6px;
   box-shadow: 0 6px 16px rgba(0,0,0,.3); line-height: 1.15;
@@ -464,13 +516,18 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 :deep(.michele-marker .tag strong) { font-size: 13px; font-weight: 800; letter-spacing: .02em; }
 :deep(.michele-marker .tag small) { font-size: 10.5px; color: rgba(255,255,255,.7); font-weight: 600; }
 :deep(.michele-marker .tag small:empty) { display: none; }
-/* Posizione solo stimata (nessun GPS): niente "live", puntino più tenue */
+/* Posizione solo stimata (nessun GPS): niente "live" */
 :deep(.michele-marker.stimata .pulse) { animation: none; opacity: 0; }
-:deep(.michele-marker.stimata .dot) { background: #fff; box-shadow: 0 0 0 2px #F05022, 0 6px 16px rgba(0,0,0,.25); }
-:deep(.michele-marker.stimata .core) { background: #F05022; }
+:deep(.michele-marker.stimata .ombra) { background: rgba(0,0,0,.18); }
 @keyframes michele-pulse {
   0% { transform: scale(.4); opacity: 1; }
   100% { transform: scale(1.3); opacity: 0; }
+}
+@keyframes omino-passo { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+@keyframes omino-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes omino-bob-indietro { 0%, 100% { transform: scaleX(-1) translateY(0); } 50% { transform: scaleX(-1) translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) {
+  :deep(.michele-marker .corpo), :deep(.michele-marker .gamba), :deep(.michele-marker .braccio) { animation: none !important; }
 }
 
 :deep(.media-marker) {

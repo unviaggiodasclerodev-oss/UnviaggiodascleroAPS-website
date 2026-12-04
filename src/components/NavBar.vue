@@ -1,5 +1,4 @@
 <script setup>
-import ScrollWalker from './ScrollWalker.vue'
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDarkMode } from '../composables/useDarkMode.js'
@@ -12,6 +11,7 @@ const router = useRouter()
 const route = useRoute()
 const isScrolled = ref(false)
 const mobileOpen = ref(false)
+const scrollProgress = ref(0)
 const showBanner = ref(localStorage.getItem('gofundme-banner-dismissed') !== '1')
 
 function dismissBanner() {
@@ -35,6 +35,8 @@ const navLinks = [
 
 function onScroll() {
   isScrolled.value = window.scrollY > 60
+  const docH = document.documentElement.scrollHeight - window.innerHeight
+  scrollProgress.value = docH > 0 ? (window.scrollY / docH) * 100 : 0
 }
 onMounted(() => window.addEventListener('scroll', onScroll))
 onUnmounted(() => window.removeEventListener('scroll', onScroll))
@@ -64,9 +66,9 @@ function navigateTo(path) {
         </a>
       </div>
     </div>
-    <!-- Indicatore di lettura: Michele che cammina lungo un sentiero tratteggiato sotto l'header -->
-    <!-- con il menu mobile aperto cammina fino al bordo e poi si dissolve -->
-    <ScrollWalker :uscita="mobileOpen" />
+    <!-- Scroll progress bar -->
+    <div class="absolute top-[var(--patrocini-h)] left-0 h-[2px] bg-accent transition-all duration-100"
+      :style="{ width: scrollProgress + '%' }" />
     <div :class="['section-pad flex items-center justify-between', hasSolidHeader ? 'py-2' : 'py-3']">
       <router-link to="/" @click.prevent="navigateTo('/')">
         <img :src="logoSrc" alt="Un Viaggio da Sclero APS" class="h-12 md:h-16 w-auto object-contain" />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDarkMode } from '../composables/useDarkMode.js'
 import { useViaggioLive, PARTENZA, youtubeId, tracciaGiorno, type ViaggioMedia, type Giornata } from '../composables/useViaggioLive'
@@ -86,6 +86,15 @@ const etichettaMichele = computed(() => {
   if (posizione.value.stimata) return fase.value === 'prima' ? 'punto di partenza' : 'posizione stimata'
   const dove = posizione.value.comune ? posizione.value.comune + ' · ' : ''
   return dove + 'aggiornata ' + tempoFa(posizione.value.registrata_at)
+})
+// L'omino sulla mappa cammina: in demo, oppure con un GPS recente (≤ 20 min) che segna movimento a piedi
+const micheleInMovimento = computed(() => {
+  void dataRiferimento.value
+  if (demo.value) return fase.value === 'in_cammino'
+  const p = posizioneGps.value
+  if (!p) return false
+  const fresca = Date.now() - new Date(p.registrata_at).getTime() < 20 * 60_000
+  return fresca && (p.velocita ?? 0) >= 1 && (p.velocita ?? 0) <= 12
 })
 function formatData(d: string) {
   return new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -217,24 +226,131 @@ function mediaDelGiorno(g: Giornata) {
   return media.value.filter(m => m.giorno === g.giorno)
 }
 
+// ── Tappe: dettaglio con profilo altimetrico, clima tipico, stato e foto ──────
+interface InfoTappa {
+  id: number
+  clima?: { min: number; max: number; giorni_pioggia_pct: number; anni: string }
+  su?: number; giu?: number; quota_min?: number; quota_max?: number; quota_arrivo?: number
+  profilo?: [number, number][]
+}
+const infoTappe = ref<Record<number, InfoTappa>>({})
+let infoCaricate = false
+function caricaInfoTappe() {
+  if (infoCaricate) return
+  infoCaricate = true
+  fetch('/viaggio-live/tappe-info.json')
+    .then(r => (r.ok ? r.json() : null))
+    .then(j => { if (j) infoTappe.value = Object.fromEntries(j.tappe.map((t: InfoTappa) => [t.id, t])) })
+    .catch(() => { infoCaricate = false })
+}
+
 const tappaScelta = ref<number | null>(null)
 const tappaDettaglio = computed(() => {
   const p = percorso.value
   if (!p || tappaScelta.value == null) return null
   const i = p.tappe.findIndex(t => t.id === tappaScelta.value)
   if (i < 0) return null
-  const t = p.tappe[i], prima = i > 0 ? p.tappe[i - 1] : null
-  return { t, prima, km: prima ? t.km - prima.km : 0 }
+  const t = p.tappe[i], prima = i > 0 ? p.tappe[i - 1] : null, dopo = p.tappe[i + 1] ?? null
+  const km = prima ? t.km - prima.km : 0
+  const giorni = prima ? Math.max(1, Math.round((new Date(t.data).getTime() - new Date(prima.data).getTime()) / 86_400_000)) : 0
+  const info = infoTappe.value[t.id]
+  // Profilo: le distanze del file sono sulla misura del tracciato, qui riportate ai km ufficiali
+  const prof = info?.profilo
+  const fine = prof?.length ? prof[prof.length - 1][0] : 0
+  const profilo = prof && fine ? prof.map(([k, q]) => [(k / fine) * km, q] as [number, number]) : null
+  // Giornate reali del diario dentro la tappa (dal giorno dopo l'arrivo precedente all'arrivo)
+  const reali = prima ? diario.value.filter(g => g.tipo === 'cammino' && g.giorno > prima.data && g.giorno <= t.data) : []
+  return {
+    t, prima, dopo, km, giorni, info, profilo,
+    kmGiorno: giorni ? km / giorni : 0,
+    stato: stato(t),
+    reali: reali.length ? { giorni: reali.length, km: reali.reduce((x, g) => x + g.km, 0), su: reali.reduce((x, g) => x + (g.dislivello_su ?? 0), 0) } : null,
+    foto: media.value.filter(m => m.tappa_id === t.id),
+  }
 })
-function scegliTappa(t: { id: number; lng: number; lat: number }) {
-  tappaScelta.value = tappaScelta.value === t.id ? null : t.id
-  vaiATappa(t.lng, t.lat)
+/** Testo di stato della tappa scelta */
+const statoTappa = computed(() => {
+  const d = tappaDettaglio.value
+  if (!d) return ''
+  const oggi = dataRiferimento.value
+  const gg = Math.ceil((new Date(d.t.data + 'T12:00:00').getTime() - oggi.getTime()) / 86_400_000)
+  if (d.stato === 'fatta') return d.t.id === 1 ? 'Partenza' : 'Tappa raggiunta'
+  if (d.stato === 'prossima' && avanzamento.value) return `In cammino verso qui · mancano ${fmtKm(Math.max(0, avanzamento.value.kmAllaProssima))} km`
+  if (gg <= 0) return 'Arrivo previsto oggi'
+  return gg === 1 ? 'Arrivo previsto domani' : `Arrivo previsto tra ${gg.toLocaleString('it-IT')} giorni`
+})
+
+// Previsioni per il giorno d'arrivo (solo se mancano al massimo 15 giorni)
+const previsione = ref<{ id: number; min: number; max: number; pioggia: number; codice: number } | null>(null)
+watch(tappaScelta, async id => {
+  previsione.value = null
+  const t = percorso.value?.tappe.find(x => x.id === id)
+  if (!t || demo.value) return
+  const gg = (new Date(t.data + 'T12:00:00').getTime() - Date.now()) / 86_400_000
+  if (gg < -0.5 || gg > 15) return
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${t.lat}&longitude=${t.lng}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=Europe%2FRome&start_date=${t.data}&end_date=${t.data}`)
+    const j = await r.json()
+    if (tappaScelta.value !== id || !j.daily) return
+    previsione.value = { id: t.id, max: j.daily.temperature_2m_max[0], min: j.daily.temperature_2m_min[0], pioggia: j.daily.precipitation_probability_max[0], codice: j.daily.weather_code[0] }
+  } catch { /* senza previsioni si mostra solo il clima tipico */ }
+})
+
+// Grafico del profilo altimetrico (area a serie singola)
+const PW = 640, PH = 150, PAD = { l: 6, r: 6, t: 12, b: 4 }
+const profiloSvg = computed(() => {
+  const d = tappaDettaglio.value
+  const pr = d?.profilo
+  if (!pr || pr.length < 2) return null
+  const qs = pr.map(x => x[1])
+  const lo = Math.max(0, Math.floor(Math.min(...qs) / 50) * 50 - 50)
+  const hi = Math.max(lo + 200, Math.ceil(Math.max(...qs) / 50) * 50 + 50)
+  const X = (k: number) => PAD.l + (k / d!.km) * (PW - PAD.l - PAD.r)
+  const Y = (q: number) => PAD.t + (1 - (q - lo) / (hi - lo)) * (PH - PAD.t - PAD.b)
+  const linea = pr.map(([k, q], i) => `${i ? 'L' : 'M'}${X(k).toFixed(1)} ${Y(q).toFixed(1)}`).join(' ')
+  const iMax = qs.indexOf(Math.max(...qs))
+  return { linea, area: `${linea} L${X(d!.km).toFixed(1)} ${PH - PAD.b} L${X(0).toFixed(1)} ${PH - PAD.b} Z`, lo, hi, X, Y, pr, iMax }
+})
+const puntoProfilo = ref<number | null>(null)
+function suProfilo(e: PointerEvent) {
+  const g = profiloSvg.value
+  if (!g) return
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const x = ((e.clientX - r.left) / r.width) * PW
+  let best = 0
+  g.pr.forEach(([k], i) => { if (Math.abs(g.X(k) - x) < Math.abs(g.X(g.pr[best][0]) - x)) best = i })
+  puntoProfilo.value = best
 }
 
-function vaiATappa(lng: number, lat: number) {
-  mappa.value?.vaiA(lng, lat, 10)
-  document.getElementById('mappa-live')?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+function trattoTappa(id: number): [number, number][] | null {
+  const p = percorso.value
+  if (!p) return null
+  const i = p.tappe.findIndex(t => t.id === id)
+  if (i <= 0) return null
+  const da = p.tappe[i - 1].km, a = p.tappe[i].km
+  return p.coordinate.filter((_, j) => p.cumKm[j] >= da - 0.01 && p.cumKm[j] <= a + 0.01)
 }
+function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = false) {
+  const chiudi = tappaScelta.value === t.id && !daMappa
+  tappaScelta.value = chiudi ? null : t.id
+  puntoProfilo.value = null
+  if (chiudi) { mappa.value?.evidenziaTratto(null); return }
+  caricaInfoTappe()
+  const tratto = trattoTappa(t.id)
+  if (tratto) mappa.value?.evidenziaTratto(tratto)
+  else { mappa.value?.evidenziaTratto(null); mappa.value?.vaiA(t.lng, t.lat, 10) }
+  if (daMappa) nextTick(() => document.getElementById('dettaglio-tappa')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  else document.getElementById('mappa-live')?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+}
+function scegliTappaId(id: number, daMappa = false) {
+  const t = percorso.value?.tappe.find(x => x.id === id)
+  if (t) scegliTappa(t, daMappa)
+}
+function chiudiTappa() {
+  tappaScelta.value = null
+  mappa.value?.evidenziaTratto(null)
+}
+
 </script>
 
 <template>
@@ -243,9 +359,10 @@ function vaiATappa(lng: number, lat: number) {
     <section id="mappa-live" class="mappa-section">
       <MappaViaggio ref="mappa"
         :percorso="percorso" :posizione="posizione" :media="media" :dark="isDark"
-        :traccia="tracciaMappa" :etichetta="etichettaMichele"
+        :traccia="tracciaMappa" :etichetta="etichettaMichele" :in-movimento="micheleInMovimento"
         :indice-fatto="fase === 'prima' ? 0 : (avanzamento?.index ?? 0)"
-        @apri-media="(items, start) => (lightbox = { items, start })" />
+        @apri-media="(items, start) => (lightbox = { items, start })"
+        @tappa="id => scegliTappaId(id, true)" />
 
       <div v-if="giornoScelto" class="giorno-mappa">
         <span>
@@ -426,21 +543,107 @@ function vaiATappa(lng: number, lat: number) {
           </button>
         </li>
       </ol>
-      <div v-if="tappaDettaglio" class="section-pad">
-        <div class="tappa-dettaglio">
-          <p class="eyebrow">Tappa {{ tappaDettaglio.t.id }} · {{ formatData(tappaDettaglio.t.data) }}</p>
-          <p class="text-xl md:text-2xl font-bold tx">
-            <template v-if="tappaDettaglio.prima">{{ tappaDettaglio.prima.nome }} → </template>{{ tappaDettaglio.t.nome }}
-            <span v-if="tappaDettaglio.km" class="tx3 text-base font-normal"> · {{ fmtKm(tappaDettaglio.km) }} km</span>
-          </p>
-          <p v-if="tappaDettaglio.t.regioni?.length" class="tx3 text-sm mt-1">{{ tappaDettaglio.t.regioni.join(' → ') }}</p>
-          <p v-if="tappaDettaglio.t.comuni?.length" class="comuni-tappa">
-            <span class="tx3">{{ tappaDettaglio.prima ? `Comuni attraversati (${tappaDettaglio.t.comuni.length})` : 'Comune' }}:</span>
-            {{ tappaDettaglio.t.comuni.join(' · ') }}
-          </p>
-          <p class="tx3 text-xs mt-2">Dal percorso previsto: durante il cammino il diario mostrerà i comuni toccati davvero.</p>
-          <button type="button" class="azione-giornata secondaria mt-3" @click="tappaScelta = null">Chiudi</button>
-        </div>
+      <div v-if="tappaDettaglio" id="dettaglio-tappa" class="section-pad">
+        <article class="tappa-dettaglio" :key="tappaDettaglio.t.id">
+          <header class="td-testa">
+            <div>
+              <p class="eyebrow">Tappa {{ tappaDettaglio.t.id }} · arrivo {{ formatData(tappaDettaglio.t.data) }}</p>
+              <h3 class="text-xl md:text-2xl font-bold tx leading-tight">
+                <template v-if="tappaDettaglio.prima">{{ tappaDettaglio.prima.nome }} → </template>{{ tappaDettaglio.t.nome }}
+              </h3>
+              <p v-if="tappaDettaglio.t.desc" class="tx3 text-sm mt-1 italic">{{ tappaDettaglio.t.desc }}</p>
+            </div>
+            <span :class="['td-stato', tappaDettaglio.stato]">{{ statoTappa }}</span>
+          </header>
+
+          <dl class="td-numeri">
+            <template v-if="tappaDettaglio.prima">
+              <div><dt>Distanza</dt><dd>{{ fmtKm(tappaDettaglio.km) }} km</dd></div>
+              <div><dt>Giorni di cammino</dt><dd>{{ tappaDettaglio.giorni }}</dd></div>
+              <div><dt>Media al giorno</dt><dd>~{{ fmtKm(tappaDettaglio.kmGiorno) }} km</dd></div>
+              <div v-if="tappaDettaglio.info?.su != null"><dt>Dislivello</dt><dd>↗ {{ fmtN(tappaDettaglio.info.su) }} m <span class="tx3">↘ {{ fmtN(tappaDettaglio.info.giu ?? 0) }} m</span></dd></div>
+              <div v-if="tappaDettaglio.info?.quota_max != null"><dt>Punto più alto</dt><dd>{{ fmtN(tappaDettaglio.info.quota_max) }} m</dd></div>
+            </template>
+            <div v-else-if="tappaDettaglio.info?.quota_arrivo != null"><dt>Quota</dt><dd>{{ fmtN(tappaDettaglio.info.quota_arrivo) }} m</dd></div>
+            <div><dt>Km progressivi</dt><dd>{{ fmtN(Math.round(tappaDettaglio.t.km)) }} <span class="tx3">/ {{ fmtN(Math.round(percorso.km_totali)) }}</span></dd></div>
+          </dl>
+
+          <!-- Profilo altimetrico del percorso previsto -->
+          <figure v-if="profiloSvg" class="td-profilo">
+            <figcaption class="tx3">Profilo altimetrico</figcaption>
+            <div class="td-grafico" @pointermove="suProfilo" @pointerdown="suProfilo" @pointerleave="puntoProfilo = null">
+              <svg :viewBox="`0 0 ${PW} ${PH}`" preserveAspectRatio="none" role="img"
+                :aria-label="`Profilo altimetrico: da ${fmtN(profiloSvg.pr[0][1])} a ${fmtN(profiloSvg.pr[profiloSvg.pr.length - 1][1])} metri, massimo ${fmtN(profiloSvg.pr[profiloSvg.iMax][1])} metri`">
+                <line :x1="PAD.l" :x2="PW - PAD.r" :y1="PH - PAD.b" :y2="PH - PAD.b" class="base" />
+                <path :d="profiloSvg.area" class="area" />
+                <path :d="profiloSvg.linea" class="linea" vector-effect="non-scaling-stroke" />
+                <line v-if="puntoProfilo != null" class="mirino" vector-effect="non-scaling-stroke"
+                  :x1="profiloSvg.X(profiloSvg.pr[puntoProfilo][0])" :x2="profiloSvg.X(profiloSvg.pr[puntoProfilo][0])" :y1="PAD.t - 8" :y2="PH - PAD.b" />
+              </svg>
+              <span v-if="puntoProfilo != null" class="td-punto"
+                :style="{ left: (profiloSvg.X(profiloSvg.pr[puntoProfilo][0]) / PW * 100) + '%', top: (profiloSvg.Y(profiloSvg.pr[puntoProfilo][1]) / PH * 100) + '%' }"></span>
+              <span v-if="puntoProfilo != null" class="td-tip"
+                :style="{ left: Math.min(80, Math.max(20, profiloSvg.X(profiloSvg.pr[puntoProfilo][0]) / PW * 100)) + '%' }">
+                <strong>{{ fmtN(profiloSvg.pr[puntoProfilo][1]) }} m</strong> · km {{ fmtKm(profiloSvg.pr[puntoProfilo][0]) }}
+              </span>
+              <span v-else class="td-max" :style="{ left: Math.min(88, Math.max(12, profiloSvg.X(profiloSvg.pr[profiloSvg.iMax][0]) / PW * 100)) + '%', top: (profiloSvg.Y(profiloSvg.pr[profiloSvg.iMax][1]) / PH * 100) + '%' }">
+                {{ fmtN(profiloSvg.pr[profiloSvg.iMax][1]) }} m
+              </span>
+            </div>
+            <div class="td-asse tx3">
+              <span>{{ tappaDettaglio.prima?.nome }} · {{ fmtN(profiloSvg.pr[0][1]) }} m</span>
+              <span>{{ fmtKm(tappaDettaglio.km) }} km</span>
+              <span>{{ tappaDettaglio.t.nome }} · {{ fmtN(profiloSvg.pr[profiloSvg.pr.length - 1][1]) }} m</span>
+            </div>
+          </figure>
+
+          <div class="td-blocchi">
+            <section v-if="previsione || tappaDettaglio.info?.clima" class="td-blocco">
+              <h4>Meteo all'arrivo</h4>
+              <p v-if="previsione" class="tx">
+                {{ meteoTesto(previsione.codice)?.[1] }} {{ meteoTesto(previsione.codice)?.[0] }} ·
+                <strong>{{ Math.round(previsione.min) }}° / {{ Math.round(previsione.max) }}°</strong>
+                <span v-if="previsione.pioggia != null" class="tx3"> · pioggia {{ previsione.pioggia }}%</span>
+                <span class="tx3 block text-xs">Previsione per {{ formatData(tappaDettaglio.t.data) }}</span>
+              </p>
+              <p v-if="tappaDettaglio.info?.clima" :class="previsione ? 'tx3 text-sm mt-2' : 'tx'">
+                Di solito in quei giorni: <strong>{{ Math.round(tappaDettaglio.info.clima.min) }}° / {{ Math.round(tappaDettaglio.info.clima.max) }}°</strong>,
+                pioggia {{ tappaDettaglio.info.clima.giorni_pioggia_pct < 8 ? 'rara' : `circa 1 giorno su ${Math.max(2, Math.round(100 / tappaDettaglio.info.clima.giorni_pioggia_pct))}` }}
+                <span class="tx3 block text-xs">Media {{ tappaDettaglio.info.clima.anni }}</span>
+              </p>
+            </section>
+
+            <section v-if="tappaDettaglio.reali" class="td-blocco">
+              <h4>Com'è andata</h4>
+              <p class="tx"><strong>{{ fmtKm(tappaDettaglio.reali.km) }} km</strong> a piedi in {{ tappaDettaglio.reali.giorni }} {{ tappaDettaglio.reali.giorni === 1 ? 'giorno' : 'giorni' }}<template v-if="tappaDettaglio.reali.su"> · ↗ {{ fmtN(tappaDettaglio.reali.su) }} m</template></p>
+              <span class="tx3 text-xs">Dal diario GPS</span>
+            </section>
+
+            <section v-if="tappaDettaglio.t.regioni?.length || tappaDettaglio.t.comuni?.length" class="td-blocco td-largo">
+              <h4>{{ tappaDettaglio.prima ? `Comuni attraversati (${tappaDettaglio.t.comuni?.length ?? 0})` : 'Comune' }}</h4>
+              <p v-if="tappaDettaglio.t.regioni?.length" class="tx3 text-sm mb-1">{{ tappaDettaglio.t.regioni.join(' → ') }}</p>
+              <p class="comuni-tappa">{{ tappaDettaglio.t.comuni?.join(' · ') }}</p>
+            </section>
+          </div>
+
+          <div v-if="tappaDettaglio.foto.length" class="td-foto">
+            <button v-for="(m, idx) in tappaDettaglio.foto.slice(0, 8)" :key="m.id" type="button" class="diario-item"
+              @click="lightbox = { items: tappaDettaglio.foto, start: idx }">
+              <img v-if="thumb(m)" :src="thumb(m)!" :alt="m.didascalia ?? ''" loading="lazy" />
+              <span v-else class="ph"></span>
+              <span v-if="m.tipo !== 'foto'" class="play">▶</span>
+            </button>
+          </div>
+
+          <p class="tx3 text-xs mt-3">Distanze, quote e comuni dal percorso previsto: durante il cammino il diario mostra quelli reali.</p>
+          <footer class="td-azioni">
+            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.prima" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima)" aria-label="Tappa precedente">←</button>
+            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.dopo" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo)" aria-label="Tappa successiva">→</button>
+            <a class="azione-giornata secondaria" target="_blank" rel="noopener"
+              :href="`https://www.google.com/maps/search/?api=1&query=${tappaDettaglio.t.lat},${tappaDettaglio.t.lng}`">Apri in Google Maps ↗</a>
+            <button type="button" class="azione-giornata secondaria" @click="chiudiTappa">Chiudi</button>
+          </footer>
+        </article>
       </div>
     </section>
 
@@ -590,9 +793,50 @@ function vaiATappa(lng: number, lat: number) {
 .azione-giornata:disabled { opacity: .6; cursor: default; }
 
 .tappa-dettaglio {
-  margin-top: 0.75rem; border: 1px solid var(--c-line); border-radius: 1.1rem; padding: 1rem 1.1rem;
+  margin-top: 0.75rem; border: 1px solid var(--c-line); border-radius: 1.1rem; padding: 1.1rem 1.2rem 1rem;
+  scroll-margin-top: 7rem; --td-bg: #fff;
 }
-.comuni-tappa { margin-top: 0.6rem; font-size: 0.9rem; line-height: 1.6; color: var(--c-tx); }
+:global(html.dark) .tappa-dettaglio { --td-bg: #0D0D0D; }
+.comuni-tappa { font-size: 0.9rem; line-height: 1.6; color: var(--c-tx); }
+.td-testa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.5rem 1rem; }
+.td-stato {
+  font-size: 0.72rem; font-weight: 700; padding: 0.3rem 0.7rem; border-radius: 999px;
+  border: 1px solid var(--c-line); color: var(--c-tx3); white-space: nowrap;
+}
+.td-stato.fatta { background: #F05022; border-color: #F05022; color: #fff; }
+.td-stato.prossima { border-color: #F05022; color: #F05022; }
+.td-numeri { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem 1rem; margin-top: 1rem; }
+.td-numeri dt { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-tx3); }
+.td-numeri dd { font-size: 1.1rem; font-weight: 700; color: var(--c-tx); font-variant-numeric: tabular-nums; }
+.td-numeri dd .tx3 { font-size: 0.85rem; font-weight: 600; }
+.td-profilo { margin-top: 1.1rem; }
+.td-profilo figcaption { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.4rem; }
+.td-grafico { position: relative; height: 9rem; touch-action: pan-y; cursor: crosshair; }
+.td-grafico svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.td-grafico .area { fill: rgba(240, 80, 34, 0.16); }
+.td-grafico .linea { fill: none; stroke: #F05022; stroke-width: 2; stroke-linejoin: round; }
+.td-grafico .base { stroke: var(--c-line); stroke-width: 1; }
+.td-grafico .mirino { stroke: var(--c-tx3); stroke-width: 1; stroke-dasharray: 3 3; }
+.td-punto {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 999px;
+  background: #F05022; box-shadow: 0 0 0 2px var(--td-bg); pointer-events: none;
+}
+.td-tip, .td-max {
+  position: absolute; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font-size: 0.75rem; color: var(--c-tx); font-variant-numeric: tabular-nums;
+}
+.td-tip { top: -0.6rem; background: var(--td-bg); border: 1px solid var(--c-line); border-radius: 0.5rem; padding: 0.15rem 0.5rem; box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+.td-max { margin-top: -1.35rem; font-weight: 700; }
+.td-asse { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.72rem; margin-top: 0.35rem; }
+.td-asse span:nth-child(2) { display: none; }
+@media (min-width: 640px) { .td-asse span:nth-child(2) { display: inline; } }
+.td-blocchi { display: grid; gap: 0.75rem; margin-top: 1rem; }
+@media (min-width: 768px) { .td-blocchi { grid-template-columns: 1fr 1fr; } .td-largo { grid-column: 1 / -1; } }
+.td-blocco { border-top: 1px solid var(--c-line); padding-top: 0.75rem; }
+.td-blocco h4 { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-tx3); margin-bottom: 0.35rem; }
+.td-foto { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: 0.5rem; margin-top: 1rem; }
+.td-azioni { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+.td-azioni a { text-decoration: none; }
 .tappa.scelta { border-color: #F05022; box-shadow: 0 0 0 1px #F05022; }
 
 .dettagli {
