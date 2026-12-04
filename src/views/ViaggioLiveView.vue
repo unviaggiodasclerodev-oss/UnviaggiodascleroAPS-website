@@ -121,6 +121,7 @@ const giornoScelto = ref<{ g: Giornata; coords: [number, number][] } | null>(nul
 const tracciaMappa = computed(() => giornoScelto.value?.coords ?? traccia.value)
 const caricandoGiorno = ref<string | null>(null)
 async function mostraGiorno(g: Giornata) {
+  if (tappaScelta.value != null) chiudiTappa()
   caricandoGiorno.value = g.giorno
   const coords = await tracciaGiorno(g.giorno)
   caricandoGiorno.value = null
@@ -330,17 +331,26 @@ function trattoTappa(id: number): [number, number][] | null {
   const da = p.tappe[i - 1].km, a = p.tappe[i].km
   return p.coordinate.filter((_, j) => p.cumKm[j] >= da - 0.01 && p.cumKm[j] <= a + 0.01)
 }
+/** Spazio occupato dalla scheda della tappa sopra la mappa (in basso su telefono, a sinistra su computer) */
+function spazioScheda() {
+  const w = document.getElementById('mappa-live')?.clientWidth ?? 1000
+  return w < 768 ? { bottom: 190 } : { left: 360 }
+}
 function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = false) {
   const chiudi = tappaScelta.value === t.id && !daMappa
   tappaScelta.value = chiudi ? null : t.id
   puntoProfilo.value = null
   if (chiudi) { mappa.value?.evidenziaTratto(null); return }
+  giornoScelto.value = null
   caricaInfoTappe()
   const tratto = trattoTappa(t.id)
-  if (tratto) mappa.value?.evidenziaTratto(tratto)
+  if (tratto) mappa.value?.evidenziaTratto(tratto, spazioScheda())
   else { mappa.value?.evidenziaTratto(null); mappa.value?.vaiA(t.lng, t.lat, 10) }
-  if (daMappa) nextTick(() => document.getElementById('dettaglio-tappa')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
-  else document.getElementById('mappa-live')?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  // la scheda compare sulla mappa: la si porta in vista (dalla lista delle tappe)
+  if (!daMappa) document.getElementById('mappa-live')?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+}
+function apriDettagliTappa() {
+  nextTick(() => document.getElementById('dettaglio-tappa')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 function scegliTappaId(id: number, daMappa = false) {
   const t = percorso.value?.tappe.find(x => x.id === id)
@@ -370,6 +380,35 @@ function chiudiTappa() {
         </span>
         <button type="button" @click="tornaAlLive">✕ Torna al live</button>
       </div>
+
+      <!-- Scheda rapida della tappa scelta, sopra la mappa -->
+      <Transition name="scheda">
+        <article v-if="tappaDettaglio" class="scheda-tappa" :key="tappaDettaglio.t.id" aria-live="polite">
+          <header class="st-testa">
+            <p class="eyebrow">Tappa {{ tappaDettaglio.t.id }} di {{ percorso?.tappe.length }} · {{ formatData(tappaDettaglio.t.data) }}</p>
+            <button type="button" class="st-chiudi" aria-label="Chiudi la scheda della tappa" @click="chiudiTappa">✕</button>
+          </header>
+          <h3 class="st-titolo"><template v-if="tappaDettaglio.prima">{{ tappaDettaglio.prima.nome }} → </template>{{ tappaDettaglio.t.nome }}</h3>
+          <span :class="['td-stato', tappaDettaglio.stato]">{{ statoTappa }}</span>
+          <ul class="st-numeri">
+            <li v-if="tappaDettaglio.prima"><strong>{{ fmtKm(tappaDettaglio.km) }}</strong> km</li>
+            <li v-if="tappaDettaglio.prima"><strong>{{ tappaDettaglio.giorni }}</strong> {{ tappaDettaglio.giorni === 1 ? 'giorno' : 'giorni' }}</li>
+            <li v-if="tappaDettaglio.info?.su != null">↗ <strong>{{ fmtN(tappaDettaglio.info.su) }}</strong> m</li>
+            <li v-if="previsione">{{ meteoTesto(previsione.codice)?.[1] }} <strong>{{ Math.round(previsione.min) }}°/{{ Math.round(previsione.max) }}°</strong></li>
+            <li v-else-if="tappaDettaglio.info?.clima" title="Clima tipico all'arrivo (media 2016–2025)">🌡️ <strong>{{ Math.round(tappaDettaglio.info.clima.min) }}°/{{ Math.round(tappaDettaglio.info.clima.max) }}°</strong></li>
+            <li v-if="!tappaDettaglio.prima"><strong>Partenza</strong></li>
+          </ul>
+          <svg v-if="profiloSvg" class="st-profilo" :viewBox="`0 0 ${PW} ${PH}`" preserveAspectRatio="none" aria-hidden="true">
+            <path :d="profiloSvg.area" class="area" />
+            <path :d="profiloSvg.linea" class="linea" vector-effect="non-scaling-stroke" />
+          </svg>
+          <footer class="st-azioni">
+            <button type="button" class="st-freccia" :disabled="!tappaDettaglio.prima" aria-label="Tappa precedente" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima, true)">←</button>
+            <button type="button" class="st-freccia" :disabled="!tappaDettaglio.dopo" aria-label="Tappa successiva" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo, true)">→</button>
+            <button type="button" class="st-dettagli" @click="apriDettagliTappa">Tutti i dettagli ↓</button>
+          </footer>
+        </article>
+      </Transition>
 
       <div class="badge-live" :class="fase">
         <span class="dot"></span>
@@ -531,7 +570,8 @@ function chiudiTappa() {
     <section v-if="percorso" class="section-light pb-10 md:pb-16">
       <div class="section-pad">
         <span class="accent-bar"></span>
-        <h2 class="text-3xl md:text-4xl font-bold tx mb-5">Le tappe</h2>
+        <h2 class="text-3xl md:text-4xl font-bold tx mb-1">Le tappe</h2>
+        <p class="tx3 text-sm mb-5">Tocca una tappa, qui o sulla mappa, per vedere percorso, dislivello, meteo e comuni.</p>
       </div>
       <ol class="tappe">
         <li v-for="t in percorso.tappe" :key="t.id">
@@ -637,8 +677,8 @@ function chiudiTappa() {
 
           <p class="tx3 text-xs mt-3">Distanze, quote e comuni dal percorso previsto: durante il cammino il diario mostra quelli reali.</p>
           <footer class="td-azioni">
-            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.prima" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima)" aria-label="Tappa precedente">←</button>
-            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.dopo" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo)" aria-label="Tappa successiva">→</button>
+            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.prima" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima, true)" aria-label="Tappa precedente">←</button>
+            <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.dopo" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo, true)" aria-label="Tappa successiva">→</button>
             <a class="azione-giornata secondaria" target="_blank" rel="noopener"
               :href="`https://www.google.com/maps/search/?api=1&query=${tappaDettaglio.t.lat},${tappaDettaglio.t.lng}`">Apri in Google Maps ↗</a>
             <button type="button" class="azione-giornata secondaria" @click="chiudiTappa">Chiudi</button>
@@ -798,6 +838,39 @@ function chiudiTappa() {
 }
 :global(html.dark) .tappa-dettaglio { --td-bg: #0D0D0D; }
 .comuni-tappa { font-size: 0.9rem; line-height: 1.6; color: var(--c-tx); }
+.scheda-tappa {
+  position: absolute; z-index: 4; left: 0.6rem; right: 0.6rem; bottom: 2.1rem;
+  background: var(--td-bg); color: var(--c-tx); border-radius: 1rem; padding: 0.75rem 0.9rem 0.7rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,.22); border: 1px solid var(--c-line);
+  --td-bg: #fff;
+}
+:global(html.dark) .scheda-tappa { --td-bg: #161413; }
+@media (min-width: 768px) {
+  .scheda-tappa { left: 0.75rem; right: auto; bottom: auto; top: 4.25rem; width: 21rem; }
+}
+.st-testa { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+.st-testa .eyebrow { margin-bottom: 0.15rem; font-size: 0.66rem; }
+.st-chiudi {
+  margin: -0.35rem -0.4rem 0 0; width: 2rem; height: 2rem; border-radius: 999px; flex: none;
+  color: var(--c-tx3); cursor: pointer; font-size: 0.95rem;
+}
+.st-chiudi:hover { background: var(--c-bg2h); }
+.st-titolo { font-weight: 800; font-size: 1.05rem; line-height: 1.2; margin-bottom: 0.4rem; }
+.scheda-tappa .td-stato { display: inline-block; font-size: 0.66rem; padding: 0.2rem 0.55rem; }
+.st-numeri { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.55rem; font-size: 0.85rem; color: var(--c-tx3); }
+.st-numeri strong { color: var(--c-tx); font-variant-numeric: tabular-nums; }
+.st-profilo { display: block; width: 100%; height: 2.6rem; margin-top: 0.5rem; }
+.st-profilo .area { fill: rgba(240, 80, 34, 0.16); }
+.st-profilo .linea { fill: none; stroke: #F05022; stroke-width: 1.75; stroke-linejoin: round; }
+.st-azioni { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+.st-freccia, .st-dettagli {
+  font-size: 0.8rem; font-weight: 700; line-height: 1; padding: 0.5rem 0.8rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--c-line); color: var(--c-tx);
+}
+.st-freccia:disabled { opacity: .35; cursor: default; }
+.st-dettagli { margin-left: auto; background: #F05022; border-color: #F05022; color: #fff; }
+.scheda-enter-active, .scheda-leave-active { transition: opacity .2s ease, transform .2s ease; }
+.scheda-enter-from, .scheda-leave-to { opacity: 0; transform: translateY(8px); }
 .td-testa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.5rem 1rem; }
 .td-stato {
   font-size: 0.72rem; font-weight: 700; padding: 0.3rem 0.7rem; border-radius: 999px;

@@ -313,22 +313,27 @@ function vaiA(lng: number, lat: number, zoom = 11) {
   vistaScelta = true
   map?.flyTo({ center: [lng, lat], zoom, duration: 1200 })
 }
-/** Inquadra un insieme di punti (es. la traccia di un giorno del diario) */
-function inquadraPunti(coords: [number, number][]) {
+/** Inquadra un insieme di punti (es. la traccia di un giorno del diario).
+ *  extra: spazio in più da lasciare libero (es. una scheda sopra la mappa) */
+function inquadraPunti(coords: [number, number][], extra: { top?: number; bottom?: number; left?: number } = {}) {
   if (!map || !coords.length) return
   vistaScelta = true
   seguendo.value = false
   const b = new maplibregl.LngLatBounds(coords[0], coords[0])
   for (const c of coords) b.extend(c)
   const mobile = el.value!.clientWidth < 640
-  map.fitBounds(b, { padding: mobile ? { top: 90, bottom: 80, left: 30, right: 60 } : 80, maxZoom: 15, duration: 900 })
+  const base = mobile ? { top: 90, bottom: 80, left: 30, right: 60 } : { top: 80, bottom: 80, left: 80, right: 80 }
+  map.fitBounds(b, {
+    padding: { ...base, top: base.top + (extra.top ?? 0), bottom: base.bottom + (extra.bottom ?? 0), left: base.left + (extra.left ?? 0) },
+    maxZoom: 15, duration: 900,
+  })
 }
 /** Evidenzia il tratto di una tappa (null = nessuno) e lo inquadra */
 let trattoEvidenziato: [number, number][] = []
-function evidenziaTratto(coords: [number, number][] | null) {
+function evidenziaTratto(coords: [number, number][] | null, extra: { top?: number; bottom?: number; left?: number } = {}) {
   trattoEvidenziato = coords ?? []
   ;(map?.getSource('tratto') as GeoJSONSource | undefined)?.setData(lineaGeo(trattoEvidenziato))
-  if (coords && coords.length > 1) inquadraPunti(coords)
+  if (coords && coords.length > 1) inquadraPunti(coords, extra)
 }
 defineExpose({ vaiA, inquadraTutto, seguiMichele, inquadraPunti, evidenziaTratto })
 
