@@ -715,8 +715,8 @@ function chiudiTappa() {
 @keyframes live-pulse { 70% { box-shadow: 0 0 0 0.5rem rgba(240,80,34,0); } 100% { box-shadow: 0 0 0 0 rgba(240,80,34,0); } }
 
 .giorno-mappa {
-  /* mobile: in basso, sopra i pulsanti della mappa (in alto ci sono stato e segnaposto) */
-  position: absolute; z-index: 3; bottom: 5.25rem; left: 0.75rem;
+  /* mobile: in basso, sopra i crediti della mappa (in alto ci sono stato e segnaposto) */
+  position: absolute; z-index: 3; bottom: 2.25rem; left: 0.75rem;
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem;
   padding: 0.55rem 0.6rem 0.55rem 0.9rem; border-radius: 1rem; width: fit-content; max-width: calc(100% - 1.5rem);
   background: #1C1917; color: #fff; font-size: 0.8rem; box-shadow: 0 6px 18px rgba(0,0,0,.25);

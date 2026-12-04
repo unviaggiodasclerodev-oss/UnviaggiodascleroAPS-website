@@ -25,11 +25,9 @@ const ACCENT = '#F05022'
 const el = ref<HTMLDivElement | null>(null)
 const pronta = ref(false)
 const seguendo = ref(false)
-// Bloccata di default: trascinare con il dito (o la rotella) fa scorrere la pagina, non la mappa.
-// Zoom +/−, "Segui Michele", tocchi su tappe e foto funzionano comunque.
-const esplora = ref(false)
-// Computer (mouse): mappa sempre utilizzabile, zoom con Cmd/Ctrl + rotellina così la pagina scorre.
-// Touch: mappa bloccata finché non si preme "Esplora", per scorrere la pagina con il dito.
+// Gesti "cooperativi": la pagina scorre sempre.
+// Computer: si trascina col mouse, zoom con Cmd/Ctrl + rotellina (la rotellina da sola scorre la pagina).
+// Telefono: un dito scorre la pagina, due dita spostano e zoomano la mappa.
 const desktop = window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)').matches
 // true quando l'utente ha scelto una vista (tappa, Segui Michele, esplorazione):
 // in quel caso un ridimensionamento non deve rimettere tutta l'Italia.
@@ -344,7 +342,7 @@ onMounted(async () => {
     center: [12.5, 42.5],
     zoom: 4.6,
     attributionControl: { compact: true },
-    cooperativeGestures: desktop,
+    cooperativeGestures: true,
     locale: {
       'CooperativeGesturesHandler.WindowsHelpText': 'Tieni premuto Ctrl e usa la rotellina per zoomare',
       'CooperativeGesturesHandler.MacHelpText': 'Tieni premuto ⌘ e usa la rotellina per zoomare',
@@ -353,12 +351,17 @@ onMounted(async () => {
     dragRotate: false,
     pitchWithRotate: false,
     maxBounds: LIMITI_ITALIA,
-    dragPan: desktop,
-    scrollZoom: desktop,
-    touchZoomRotate: false,
-    doubleClickZoom: desktop,
+    touchPitch: false,
     keyboard: desktop,
   })
+  map.touchZoomRotate.disableRotation()
+  // Omino proporzionato alla mappa: piccolo sull'Italia intera, a grandezza piena da vicino
+  const scalaOmino = () => {
+    const z = map!.getZoom()
+    el.value?.style.setProperty('--omino-s', String(Math.min(1, Math.max(0.45, 0.45 + (z - 5) * 0.11)).toFixed(3)))
+  }
+  map.on('zoom', scalaOmino)
+  scalaOmino()
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.on('dragstart', () => { seguendo.value = false; vistaScelta = true })
   map.on('zoomstart', e => { if ((e as { originalEvent?: unknown }).originalEvent) vistaScelta = true })
@@ -409,34 +412,24 @@ watch([() => props.dark, satellite], async () => {
   const st = await stileDaMostrare()
   if (map && n === richiestaStile) map.setStyle(st, { diff: false })
 })
-watch(esplora, on => {
-  if (!map) return
-  for (const h of [map.dragPan, map.scrollZoom, map.doubleClickZoom, map.keyboard]) (on ? h.enable() : h.disable())
-  if (on) { map.touchZoomRotate.enable(); map.touchZoomRotate.disableRotation() } else map.touchZoomRotate.disable()
-})
 watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 </script>
 
 <template>
   <div class="mappa-wrap">
     <div ref="el" class="mappa" />
-    <div class="mappa-vista" role="group" aria-label="Tipo di mappa">
-      <button type="button" :class="!satellite && 'attiva'" :aria-pressed="!satellite" @click="satellite = false">Mappa</button>
-      <button type="button" :class="satellite && 'attiva'" :aria-pressed="satellite" @click="satellite = true">Satellite</button>
-    </div>
-    <div class="mappa-azioni">
-      <button type="button" :class="['azione', seguendo && 'attiva']" @click="seguiMichele" :disabled="!posizione">
-        <span class="w-2 h-2 rounded-full bg-accent inline-block"></span> Segui Michele
+    <!-- Comandi compatti, in colonna sotto lo zoom -->
+    <div class="mappa-comandi">
+      <button type="button" :class="['icona', seguendo && 'attiva']" @click="seguiMichele" :disabled="!posizione"
+        title="Segui Michele" aria-label="Segui Michele" :aria-pressed="seguendo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" class="pieno"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
       </button>
-      <button type="button" class="azione" @click="inquadraTutto()">Tutto il percorso</button>
-      <button v-if="!desktop" type="button" :class="['azione', esplora && 'attiva']" @click="esplora = !esplora"
-        :aria-pressed="esplora" :title="esplora ? 'Blocca la mappa per scorrere la pagina' : 'Sblocca per spostare e zoomare con le dita'">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="4" y="11" width="16" height="10" rx="2"/>
-          <path v-if="esplora" d="M8 11V7a4 4 0 0 1 7.5-2"/>
-          <path v-else d="M8 11V7a4 4 0 0 1 8 0v4"/>
-        </svg>
-        {{ esplora ? 'Blocca' : 'Esplora' }}
+      <button type="button" class="icona" @click="inquadraTutto()" title="Tutto il percorso" aria-label="Mostra tutto il percorso">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+      <button type="button" :class="['icona', satellite && 'attiva']" @click="satellite = !satellite"
+        :title="satellite ? 'Vista mappa' : 'Vista satellite'" :aria-label="satellite ? 'Passa alla vista mappa' : 'Passa alla vista satellite'" :aria-pressed="satellite">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></svg>
       </button>
     </div>
   </div>
@@ -448,39 +441,40 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
    (lo zoom con ⌘/Ctrl + rotellina continua a funzionare) */
 :deep(.maplibregl-cooperative-gesture-screen) { display: none !important; }
 .mappa { position: absolute; inset: 0; }
-.mappa-azioni {
-  /* sopra la riga dei crediti della mappa, che su mobile occupa tutta la base */
-  position: absolute; left: 0.75rem; bottom: 2.25rem; z-index: 2;
-  display: flex; gap: 0.5rem; flex-wrap: wrap;
+/* Comandi: stessa colonna e stesso aspetto dei pulsanti dello zoom */
+.mappa-comandi {
+  position: absolute; top: 78px; right: 10px; z-index: 2;
+  display: flex; flex-direction: column; border-radius: 4px; overflow: hidden;
+  background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.1);
 }
-.azione {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  font-size: 0.78rem; font-weight: 600; line-height: 1;
-  padding: 0.6rem 0.9rem; border-radius: 999px;
-  background: #fff; color: #1C1917; border: 1px solid #E7E5E4;
-  box-shadow: 0 4px 14px rgba(0,0,0,.12); cursor: pointer;
-  transition: background .2s ease, color .2s ease;
+.icona {
+  width: 29px; height: 29px; display: flex; align-items: center; justify-content: center;
+  color: #1C1917; cursor: pointer; transition: background .2s ease, color .2s ease;
 }
-.mappa-vista {
-  position: absolute; top: 0.75rem; right: 3.25rem; z-index: 2;
-  display: flex; padding: 3px; border-radius: 999px;
-  background: #fff; border: 1px solid #E7E5E4; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+.icona + .icona { border-top: 1px solid #ddd; }
+.icona:hover { background: #f2f2f2; }
+.icona svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icona svg .pieno { fill: currentColor; stroke: none; }
+.icona.attiva, .icona.attiva:hover { background: #F05022; color: #fff; }
+.icona:disabled { opacity: .45; cursor: default; }
+/* Telefono: un dito sulla mappa fa scorrere la pagina. Invece del riquadro scuro di MapLibre,
+   un piccolo avviso in basso "Usa due dita per spostare la mappa". */
+@media (hover: none), (pointer: coarse) {
+  :deep(.maplibregl-cooperative-gesture-screen) {
+    display: flex !important; align-items: flex-end; justify-content: center;
+    background: transparent; padding: 0 0 2.6rem; pointer-events: none;
+  }
+  :deep(.maplibregl-cooperative-gesture-screen .maplibregl-mobile-message) {
+    background: rgba(28,25,23,.85); color: #fff; font-size: 0.8rem; font-weight: 600;
+    padding: 0.45rem 0.9rem; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.2);
+  }
 }
-@media (max-width: 640px) {
-  /* su mobile sotto i pulsanti dello zoom, per non coprire lo stato in alto a sinistra */
-  .mappa-vista { top: 5.4rem; right: 0.6rem; flex-direction: column; border-radius: 1rem; }
-  .mappa-vista button { padding: 0.5rem 0.6rem; }
-}
-.mappa-vista button {
-  font-size: 0.75rem; font-weight: 600; line-height: 1; color: #1C1917;
-  padding: 0.5rem 0.8rem; border-radius: 999px; cursor: pointer; transition: background .2s ease, color .2s ease;
-}
-.mappa-vista button.attiva { background: #F05022; color: #fff; }
-.azione:disabled { opacity: .5; cursor: default; }
-.azione.attiva { background: #F05022; color: #fff; border-color: #F05022; }
-.azione.attiva span { background: #fff; }
 
-:deep(.michele-marker) { position: relative; width: 34px; height: 54px; z-index: 10; pointer-events: none; }
+/* L'omino è in proporzione con la mappa: --omino-s (0,45–1) cresce con lo zoom */
+:deep(.michele-marker) {
+  position: relative; width: calc(34px * var(--omino-s, 1)); height: calc(54px * var(--omino-s, 1));
+  z-index: 10; pointer-events: none;
+}
 :deep(.michele-marker .corpo) {
   position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
   filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 3px 4px rgba(0,0,0,.35));
@@ -494,11 +488,11 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 :deep(.michele-marker.cammina .gamba-b), :deep(.michele-marker.cammina .braccio-a) { animation: omino-passo .6s ease-in-out infinite alternate-reverse; }
 /* ai piedi: ombra e alone pulsante arancione (il "live") */
 :deep(.michele-marker .ombra) {
-  position: absolute; left: 50%; bottom: -3px; width: 26px; height: 8px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: calc(-3px * var(--omino-s, 1)); width: calc(26px * var(--omino-s, 1)); height: calc(8px * var(--omino-s, 1)); transform: translateX(-50%);
   border-radius: 50%; background: rgba(240,80,34,.55); box-shadow: 0 0 0 2px #fff;
 }
 :deep(.michele-marker .pulse) {
-  position: absolute; left: 50%; bottom: -15px; width: 60px; height: 32px; margin-left: -30px;
+  position: absolute; left: 50%; bottom: calc(-15px * var(--omino-s, 1)); width: calc(60px * var(--omino-s, 1)); height: calc(32px * var(--omino-s, 1)); margin-left: calc(-30px * var(--omino-s, 1));
   border-radius: 50%; background: rgba(240,80,34,.4);
   animation: michele-pulse 1.8s ease-out infinite;
 }
