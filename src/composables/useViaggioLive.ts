@@ -15,9 +15,31 @@ export interface Tappa {
   regioni?: string[]
 }
 
+/** Una giornata di cammino del GPX ufficiale (da `da` a `nome`) */
+export interface GiornataPercorso {
+  n: number
+  nome: string
+  da: string
+  /** id della tappa a cui appartiene */
+  tappa: number
+  km: number
+  /** km progressivi a inizio e fine giornata */
+  km_inizio: number
+  km_fine: number
+  su: number
+  giu: number
+  quota_min: number
+  quota_max: number
+  lat: number
+  lng: number
+  comuni: string[]
+  regioni: string[]
+}
+
 export interface Percorso {
   km_totali: number
   tappe: Tappa[]
+  giornate: GiornataPercorso[]
   coordinate: [number, number][] // [lng, lat]
   /** km progressivi per ogni coordinata (calcolati al caricamento) */
   cumKm: number[]
@@ -102,15 +124,15 @@ export function caricaPercorso(): Promise<Percorso> {
     .then((p: Omit<Percorso, 'cumKm'> & { km_ufficiali?: number }) => {
       const cumKm = [0]
       for (let i = 1; i < p.coordinate.length; i++) cumKm.push(cumKm[i - 1] + haversineKm(p.coordinate[i - 1], p.coordinate[i]))
-      // La linea è il percorso a piedi più corto tra le tappe (OSRM): il cammino vero (sentieri,
-      // cammini, deviazioni per dormire) è più lungo. Se c'è un chilometraggio ufficiale, tutti i km
-      // (tappe, avanzamento, km alla prossima tappa) vengono riproporzionati su quello.
+      // La linea è il GPX ufficiale semplificato (qualche curva in meno, quindi un po' più corta):
+      // tutti i km (tappe, giornate, avanzamento) vengono riportati sui km reali del GPX.
       const grezzi = cumKm[cumKm.length - 1]
       const f = p.km_ufficiali && grezzi ? p.km_ufficiali / grezzi : 1
       return {
         ...p,
         km_totali: p.km_ufficiali ?? p.km_totali,
         tappe: p.tappe.map(t => ({ ...t, km: Math.round(t.km * f * 10) / 10 })),
+        giornate: (p.giornate ?? []).map(g => ({ ...g, km_inizio: Math.round(g.km_inizio * f * 10) / 10, km_fine: Math.round(g.km_fine * f * 10) / 10 })),
         cumKm: cumKm.map(k => k * f),
       }
     })

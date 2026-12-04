@@ -253,7 +253,11 @@ const tappaDettaglio = computed(() => {
   if (i < 0) return null
   const t = p.tappe[i], prima = i > 0 ? p.tappe[i - 1] : null, dopo = p.tappe[i + 1] ?? null
   const km = prima ? t.km - prima.km : 0
-  const giorni = prima ? Math.max(1, Math.round((new Date(t.data).getTime() - new Date(prima.data).getTime()) / 86_400_000)) : 0
+  const giorniCalendario = prima ? Math.max(1, Math.round((new Date(t.data).getTime() - new Date(prima.data).getTime()) / 86_400_000)) : 0
+  // giornate di cammino dal GPX ufficiale; i giorni in più fino alla data d'arrivo sono di riposo
+  const giornate = p.giornate.filter(g => g.tappa === t.id)
+  const giorni = giornate.length || giorniCalendario
+  const riposo = Math.max(0, giorniCalendario - giorni)
   const info = infoTappe.value[t.id]
   // Profilo: le distanze del file sono sulla misura del tracciato, qui riportate ai km ufficiali
   const prof = info?.profilo
@@ -262,7 +266,7 @@ const tappaDettaglio = computed(() => {
   // Giornate reali del diario dentro la tappa (dal giorno dopo l'arrivo precedente all'arrivo)
   const reali = prima ? diario.value.filter(g => g.tipo === 'cammino' && g.giorno > prima.data && g.giorno <= t.data) : []
   return {
-    t, prima, dopo, km, giorni, info, profilo,
+    t, prima, dopo, km, giorni, riposo, giornate, info, profilo,
     kmGiorno: giorni ? km / giorni : 0,
     stato: stato(t),
     reali: reali.length ? { giorni: reali.length, km: reali.reduce((x, g) => x + g.km, 0), su: reali.reduce((x, g) => x + (g.dislivello_su ?? 0), 0) } : null,
@@ -436,7 +440,7 @@ function chiudiTappa() {
           <span :class="['td-stato', tappaDettaglio.stato]">{{ statoTappa }}</span>
           <ul class="st-numeri">
             <li v-if="tappaDettaglio.prima"><strong>{{ fmtKm(tappaDettaglio.km) }}</strong> km</li>
-            <li v-if="tappaDettaglio.prima"><strong>{{ tappaDettaglio.giorni }}</strong> {{ tappaDettaglio.giorni === 1 ? 'giorno' : 'giorni' }}</li>
+            <li v-if="tappaDettaglio.prima"><strong>{{ tappaDettaglio.giorni }}</strong> {{ tappaDettaglio.giorni === 1 ? 'giornata' : 'giornate' }}</li>
             <li v-if="tappaDettaglio.info?.su != null">↗ <strong>{{ fmtN(tappaDettaglio.info.su) }}</strong> m</li>
             <li v-if="previsione">{{ meteoTesto(previsione.codice)?.[1] }} <strong>{{ Math.round(previsione.min) }}°/{{ Math.round(previsione.max) }}°</strong></li>
             <li v-else-if="tappaDettaglio.info?.clima" title="Clima tipico all'arrivo (media 2016–2025)">🌡️ <strong>{{ Math.round(tappaDettaglio.info.clima.min) }}°/{{ Math.round(tappaDettaglio.info.clima.max) }}°</strong></li>
@@ -643,7 +647,7 @@ function chiudiTappa() {
           <dl class="td-numeri">
             <template v-if="tappaDettaglio.prima">
               <div><dt>Distanza</dt><dd>{{ fmtKm(tappaDettaglio.km) }} km</dd></div>
-              <div><dt>Giorni di cammino</dt><dd>{{ tappaDettaglio.giorni }}</dd></div>
+              <div><dt>Giornate di cammino</dt><dd>{{ tappaDettaglio.giorni }}<span v-if="tappaDettaglio.riposo" class="tx3"> + {{ tappaDettaglio.riposo }} di riposo</span></dd></div>
               <div><dt>Media al giorno</dt><dd>~{{ fmtKm(tappaDettaglio.kmGiorno) }} km</dd></div>
               <div v-if="tappaDettaglio.info?.su != null"><dt>Dislivello</dt><dd>↗ {{ fmtN(tappaDettaglio.info.su) }} m <span class="tx3">↘ {{ fmtN(tappaDettaglio.info.giu ?? 0) }} m</span></dd></div>
               <div v-if="tappaDettaglio.info?.quota_max != null"><dt>Punto più alto</dt><dd>{{ fmtN(tappaDettaglio.info.quota_max) }} m</dd></div>
@@ -680,6 +684,19 @@ function chiudiTappa() {
               <span>{{ tappaDettaglio.t.nome }} · {{ fmtN(profiloSvg.pr[profiloSvg.pr.length - 1][1]) }} m</span>
             </div>
           </figure>
+
+          <!-- Le giornate della tappa (dal GPX ufficiale) -->
+          <section v-if="tappaDettaglio.giornate.length" class="td-giornate">
+            <h4>Le giornate</h4>
+            <ol>
+              <li v-for="g in tappaDettaglio.giornate" :key="g.n">
+                <span class="gg-n">Giorno {{ g.n }}</span>
+                <span class="gg-tratto"><strong>{{ g.da }} → {{ g.nome }}</strong></span>
+                <span class="gg-dati">{{ fmtKm(g.km) }} km · ↗ {{ fmtN(g.su) }} m · ↘ {{ fmtN(g.giu) }} m</span>
+                <span v-if="g.comuni.length > 2" class="gg-comuni">{{ g.comuni.join(' · ') }}</span>
+              </li>
+            </ol>
+          </section>
 
           <div class="td-blocchi">
             <section v-if="previsione || tappaDettaglio.info?.clima" class="td-blocco">
@@ -719,7 +736,7 @@ function chiudiTappa() {
             </button>
           </div>
 
-          <p class="tx3 text-xs mt-3">Distanze, quote e comuni dal percorso previsto: durante il cammino il diario mostra quelli reali.</p>
+          <p class="tx3 text-xs mt-3">Distanze, quote e comuni dal tracciato GPX ufficiale: durante il cammino il diario mostra quelli reali.</p>
           <footer class="td-azioni">
             <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.prima" @click="tappaDettaglio.prima && scegliTappa(tappaDettaglio.prima, true)" aria-label="Tappa precedente">←</button>
             <button type="button" class="azione-giornata secondaria" :disabled="!tappaDettaglio.dopo" @click="tappaDettaglio.dopo && scegliTappa(tappaDettaglio.dopo, true)" aria-label="Tappa successiva">→</button>
@@ -953,6 +970,17 @@ function chiudiTappa() {
 .td-asse { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.72rem; margin-top: 0.35rem; }
 .td-asse span:nth-child(2) { display: none; }
 @media (min-width: 640px) { .td-asse span:nth-child(2) { display: inline; } }
+.td-giornate { margin-top: 1.1rem; }
+.td-giornate h4, .td-blocco h4 { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-tx3); margin-bottom: 0.35rem; }
+.td-giornate ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--c-line); }
+.td-giornate li {
+  display: grid; grid-template-columns: 5.2rem 1fr; column-gap: 0.75rem; row-gap: 0.1rem;
+  padding: 0.55rem 0; border-bottom: 1px solid var(--c-line); font-size: 0.9rem;
+}
+.gg-n { grid-row: span 3; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-tx); padding-top: 0.15rem; }
+.gg-tratto { color: var(--c-tx); }
+.gg-dati { color: var(--c-tx2); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.gg-comuni { color: var(--c-tx3); font-size: 0.8rem; line-height: 1.45; }
 .td-blocchi { display: grid; gap: 0.75rem; margin-top: 1rem; }
 @media (min-width: 768px) { .td-blocchi { grid-template-columns: 1fr 1fr; } .td-largo { grid-column: 1 / -1; } }
 .td-blocco { border-top: 1px solid var(--c-line); padding-top: 0.75rem; }

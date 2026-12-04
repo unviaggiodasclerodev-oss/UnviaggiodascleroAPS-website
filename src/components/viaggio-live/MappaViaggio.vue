@@ -144,6 +144,18 @@ function aggiungiLayer() {
     map.addSource('fatto', { type: 'geojson', data: lineaGeo(p.coordinate.slice(0, Math.max(2, props.indiceFatto + 1))) })
     map.addSource('traccia', { type: 'geojson', data: lineaGeo(props.traccia ?? []) })
     map.addSource('tratto', { type: 'geojson', data: lineaGeo(trattoEvidenziato) })
+    // Fine di ogni giornata di cammino (tranne quelle che coincidono con una tappa)
+    const fineTappe = new Set(p.giornate.filter((g, i, a) => a[i + 1]?.tappa !== g.tappa).map(g => g.n))
+    map.addSource('soste', {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: p.giornate.filter(g => !fineTappe.has(g.n)).map(g => ({
+          type: 'Feature', properties: { nome: g.nome, n: g.n },
+          geometry: { type: 'Point', coordinates: [g.lng, g.lat] },
+        })),
+      },
+    })
     map.addSource('tappe', {
       type: 'geojson',
       data: {
@@ -178,6 +190,19 @@ function aggiungiLayer() {
   map.addLayer({ id: 'percorso-traccia', type: 'line', source: 'traccia',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: { 'line-color': '#A8300C', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 3, 12, 5] } })
+  // Soste giornaliere: pallini piccoli da zoom 6,5, nome da zoom 8,5
+  map.addLayer({ id: 'percorso-soste', type: 'circle', source: 'soste', minzoom: 6.5,
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 6.5, 2.5, 10, 4.5],
+      'circle-color': suScuro() ? '#1C1917' : '#fff',
+      'circle-stroke-color': ACCENT, 'circle-stroke-width': 1.5,
+    } })
+  map.addLayer({ id: 'percorso-soste-nomi', type: 'symbol', source: 'soste', minzoom: 8.5,
+    layout: {
+      'text-field': ['get', 'nome'], 'text-size': 11.5, 'text-offset': [0, 0.9], 'text-anchor': 'top',
+      'text-font': fontTappe, 'text-optional': true,
+    },
+    paint: { 'text-color': suScuro() ? '#E7E5E4' : '#44403C', 'text-halo-color': suScuro() ? '#0A0A0A' : '#fff', 'text-halo-width': 1.5 } })
   map.addLayer({ id: 'tappe-punti', type: 'circle', source: 'tappe',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 4, 10, 7],
