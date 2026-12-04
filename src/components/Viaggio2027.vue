@@ -112,6 +112,17 @@ const tappe = [
           </div>
         </div>
       </div>
+
+      <!-- Verso la pagina live: mappa, tappe, posizione di Michele -->
+      <div class="text-center reveal">
+        <router-link to="/viaggio-live"
+          class="group inline-flex items-center gap-2.5 bg-accent text-white font-semibold px-9 py-4 rounded-full transition-all text-sm tracking-wide shadow-lg shadow-accent/25 hover:shadow-accent/40">
+          <span class="w-2 h-2 rounded-full bg-white animate-pulse" aria-hidden="true"></span>
+          Segui il viaggio
+          <span class="inline-block group-hover:translate-x-1 transition-transform" aria-hidden="true">&rarr;</span>
+        </router-link>
+        <p class="tx2 text-sm mt-3">Mappa, tappe e posizione di Michele in tempo reale</p>
+      </div>
     </div>
   </section>
 

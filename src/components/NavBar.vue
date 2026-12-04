@@ -27,6 +27,7 @@ const navLinks = [
   { label: 'Sostieni il Viaggio', to: '/sostieni' },
   { label: 'Chi siamo', to: '/chi-siamo' },
   { label: 'Il Viaggio 2027', to: '/il-viaggio-2027' },
+  { label: 'Segui il viaggio', to: '/viaggio-live', live: true },
   { label: 'Associazione', to: '/associazione' },
   { label: 'sclHEROES', to: '/sclheroes' },
   { label: 'Media', to: '/media' },
@@ -74,11 +75,12 @@ function navigateTo(path) {
         <img :src="logoSrc" alt="Un Viaggio da Sclero APS" class="h-12 md:h-16 w-auto object-contain" />
       </router-link>
 
-      <nav class="hidden md:flex items-center gap-8">
+      <nav class="hidden xl:flex items-center gap-7 whitespace-nowrap">
         <router-link v-for="link in navLinks" :key="link.to"
           :to="link.to"
           :class="['text-sm font-medium tracking-wide transition-colors hover:text-accent',
-            hasSolidHeader ? (isDark ? 'text-white/70' : 'text-stone-700') : 'text-white/80']">
+            hasSolidHeader ? (isDark ? 'text-white/70' : 'text-stone-700') : 'text-white/80', link.live && 'inline-flex items-center gap-1.5']">
+          <span v-if="link.live" class="w-2 h-2 rounded-full bg-[#F05022] animate-pulse" aria-hidden="true"></span>
           {{ link.label }}
         </router-link>
 
@@ -110,7 +112,7 @@ function navigateTo(path) {
         </button>
       </nav>
 
-      <div class="md:hidden flex items-center gap-3">
+      <div class="xl:hidden flex items-center gap-3">
         <button @click="toggle" :class="['p-1.5', hasSolidHeader && !isDark ? 'text-stone-800' : 'text-white']">
           <svg v-if="isDark" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -159,10 +161,11 @@ function navigateTo(path) {
 
     <Transition name="slide">
       <div v-if="mobileOpen"
-        :class="['md:hidden border-t section-pad py-6 flex flex-col gap-5', isDark ? 'bg-stone-900 border-white/10' : 'bg-white border-stone-200']">
+        :class="['xl:hidden border-t section-pad py-6 flex flex-col gap-5', isDark ? 'bg-stone-900 border-white/10' : 'bg-white border-stone-200']">
         <router-link v-for="link in navLinks" :key="link.to"
           :to="link.to" @click="mobileOpen = false"
-          :class="['text-base font-medium hover:text-accent transition-colors', isDark ? 'text-white/80' : 'text-stone-800']">
+          :class="['text-base font-medium hover:text-accent transition-colors', isDark ? 'text-white/80' : 'text-stone-800', link.live && 'inline-flex items-center gap-2']">
+          <span v-if="link.live" class="w-2 h-2 rounded-full bg-[#F05022] animate-pulse" aria-hidden="true"></span>
           {{ link.label }}
         </router-link>
       </div>

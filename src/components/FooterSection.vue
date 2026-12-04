@@ -26,6 +26,7 @@ const { riapriBanner } = useCookieConsent()
             <li v-for="link in [
               { label: 'Chi siamo', to: '/chi-siamo' },
               { label: 'Il Viaggio 2027', to: '/il-viaggio-2027' },
+              { label: 'Segui il viaggio', to: '/viaggio-live' },
               { label: 'Associazione', to: '/associazione' },
               { label: 'Media', to: '/media' },
               { label: 'Contatti', to: '/contatti' },

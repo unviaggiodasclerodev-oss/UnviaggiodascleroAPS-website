@@ -102,7 +102,7 @@ function toggleAudio() {
       >
         <button
           @click="scrollTo('#chi-siamo')"
-          class="group bg-accent text-white font-semibold px-9 py-4 rounded-full hover:bg-[#cf5e0e] transition-all text-sm tracking-wide shadow-lg shadow-accent/25 hover:shadow-accent/40"
+          class="group bg-accent text-white font-semibold px-9 py-4 rounded-full hover:bg-[#A8361A] transition-all text-sm tracking-wide shadow-lg shadow-accent/25 hover:shadow-accent/40"
         >
           Scopri il progetto
           <span class="inline-block ml-1 group-hover:translate-x-1 transition-transform">&rarr;</span>

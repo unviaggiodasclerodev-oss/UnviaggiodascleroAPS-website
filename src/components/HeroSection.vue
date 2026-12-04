@@ -68,17 +68,18 @@ function scrollTo(href) {
       >
         <button
           @click="scrollTo('#chi-siamo')"
-          class="group bg-accent text-white font-semibold px-9 py-4 rounded-full hover:bg-[#cf5e0e] transition-all text-sm tracking-wide shadow-lg shadow-accent/25 hover:shadow-accent/40"
+          class="group bg-accent text-white font-semibold px-9 py-4 rounded-full hover:bg-[#A8361A] transition-all text-sm tracking-wide shadow-lg shadow-accent/25 hover:shadow-accent/40"
         >
           Scopri il progetto
           <span class="inline-block ml-1 group-hover:translate-x-1 transition-transform">&rarr;</span>
         </button>
-        <button
-          @click="scrollTo('#viaggio-2027')"
-          class="bg-white/10 backdrop-blur-sm border border-white/25 text-white font-medium px-9 py-4 rounded-full hover:bg-white/20 hover:border-white/40 transition-all text-sm tracking-wide"
+        <router-link
+          to="/viaggio-live"
+          class="inline-flex items-center justify-center gap-2 bg-white/10 backdrop-blur-sm border border-white/25 text-white font-medium px-9 py-4 rounded-full hover:bg-white/20 hover:border-white/40 transition-all text-sm tracking-wide"
         >
-          Il Viaggio 2027
-        </button>
+          <span class="w-2 h-2 rounded-full bg-[#F05022] animate-pulse" aria-hidden="true"></span>
+          Segui il viaggio
+        </router-link>
       </div>
     </div>
 
