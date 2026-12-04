@@ -424,7 +424,7 @@ onMounted(async () => {
 
 <style scoped>
 .card { background: #fff; border-radius: 1rem; padding: 1.25rem; display: grid; gap: 1rem; }
-:global(html.dark) .card { background: #292524; }
+:global(html.dark .card) { background: #292524; }
 .card-title { font-family: Barlow, sans-serif; text-transform: none; font-size: 1.05rem; font-weight: 700; color: var(--c-tx); letter-spacing: 0; }
 .field { display: grid; gap: 0.4rem; }
 .lbl { font-size: 0.78rem; font-weight: 600; color: var(--c-tx2); }

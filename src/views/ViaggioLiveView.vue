@@ -235,6 +235,9 @@ interface InfoTappa {
   profilo?: [number, number][]
 }
 const infoTappe = ref<Record<number, InfoTappa>>({})
+/** Foto della destinazione (Wikimedia Commons, licenze libere: autore e licenza vanno citati) */
+interface FotoTappa { src: string; autore: string; licenza: string; licenza_url?: string; pagina: string }
+const fotoTappe = ref<Record<string, FotoTappa>>({})
 let infoCaricate = false
 function caricaInfoTappe() {
   if (infoCaricate) return
@@ -243,6 +246,10 @@ function caricaInfoTappe() {
     .then(r => (r.ok ? r.json() : null))
     .then(j => { if (j) infoTappe.value = Object.fromEntries(j.tappe.map((t: InfoTappa) => [t.id, t])) })
     .catch(() => { infoCaricate = false })
+  fetch('/viaggio-live/tappe-foto.json')
+    .then(r => (r.ok ? r.json() : null))
+    .then(j => { if (j) fotoTappe.value = j })
+    .catch(() => {})
 }
 
 const tappaScelta = ref<number | null>(null)
@@ -271,6 +278,7 @@ const tappaDettaglio = computed(() => {
     stato: stato(t),
     reali: reali.length ? { giorni: reali.length, km: reali.reduce((x, g) => x + g.km, 0), su: reali.reduce((x, g) => x + (g.dislivello_su ?? 0), 0) } : null,
     foto: media.value.filter(m => m.tappa_id === t.id),
+    immagine: fotoTappe.value[t.id] ?? null,
   }
 })
 /** Testo di stato della tappa scelta */
@@ -425,6 +433,13 @@ function chiudiTappa() {
         <article v-if="tappaDettaglio && origineTappa === 'mappa'" ref="schedaEl" :key="tappaDettaglio.t.id"
           :class="['scheda-tappa', schedaPos?.sotto ? 'sotto' : 'sopra', schedaPos?.coperto && 'senza-freccia', !schedaPos && 'in-attesa']" aria-live="polite"
           :style="schedaPos ? { left: schedaPos.left + 'px', top: schedaPos.top + 'px', '--freccia': schedaPos.freccia + 'px' } : {}">
+          <!-- foto della destinazione, sfumata nel fondo della scheda (decorativa: il testo non ci sta sopra) -->
+          <div v-if="tappaDettaglio.immagine" class="st-foto">
+            <img :src="tappaDettaglio.immagine.src" alt="" @load="seguiScheda" />
+            <a class="st-crediti" :href="tappaDettaglio.immagine.pagina" target="_blank" rel="noopener"
+              :title="`Foto: ${tappaDettaglio.immagine.autore}, ${tappaDettaglio.immagine.licenza}`"
+              :aria-label="`Crediti della foto: ${tappaDettaglio.immagine.autore}, ${tappaDettaglio.immagine.licenza}, su Wikimedia Commons`">©</a>
+          </div>
           <header class="st-testa">
             <p class="eyebrow">Tappa {{ tappaDettaglio.t.id }} di {{ percorso?.tappe.length }} · {{ formatData(tappaDettaglio.t.data) }}</p>
             <button type="button" class="st-chiudi" aria-label="Chiudi la scheda della tappa" @click="chiudiTappa">✕</button>
@@ -626,6 +641,14 @@ function chiudiTappa() {
       </ol>
       <div v-if="tappaDettaglio && origineTappa === 'lista'" id="dettaglio-tappa" class="section-pad">
         <article class="tappa-dettaglio" :key="tappaDettaglio.t.id">
+          <figure v-if="tappaDettaglio.immagine" class="td-foto-testa">
+            <img :src="tappaDettaglio.immagine.src" :alt="`${tappaDettaglio.t.nome}`" loading="lazy" />
+            <figcaption>
+              Foto: <a :href="tappaDettaglio.immagine.pagina" target="_blank" rel="noopener">{{ tappaDettaglio.immagine.autore || 'Wikimedia Commons' }}</a>,
+              <a v-if="tappaDettaglio.immagine.licenza_url" :href="tappaDettaglio.immagine.licenza_url" target="_blank" rel="noopener license">{{ tappaDettaglio.immagine.licenza }}</a>
+              <template v-else>{{ tappaDettaglio.immagine.licenza }}</template>, via Wikimedia Commons
+            </figcaption>
+          </figure>
           <header class="td-testa">
             <div>
               <p class="eyebrow">Tappa {{ tappaDettaglio.t.id }} · arrivo {{ formatData(tappaDettaglio.t.data) }}</p>
@@ -833,7 +856,7 @@ function chiudiTappa() {
 .seg-periodo { display: inline-flex; padding: 2px; border-radius: 999px; border: 1px solid var(--c-line); }
 .seg-periodo button { font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.75rem; border-radius: 999px; color: var(--c-tx); cursor: pointer; }
 .seg-periodo button.attiva { background: #1C1917; color: #fff; }
-:global(html.dark) .seg-periodo button.attiva { background: #F5F5F4; color: #1C1917; }
+:global(html.dark .seg-periodo button.attiva) { background: #F5F5F4; color: #1C1917; }
 .colonne {
   display: flex; align-items: stretch; gap: 2px; height: 9.5rem;
   border-bottom: 1px solid var(--c-line); /* linea di base recessiva */
@@ -890,7 +913,7 @@ function chiudiTappa() {
   margin-top: 0.75rem; border: 1px solid var(--c-line); border-radius: 1.1rem; padding: 1.1rem 1.2rem 1rem;
   scroll-margin-top: 7rem; --td-bg: #fff;
 }
-:global(html.dark) .tappa-dettaglio { --td-bg: #0D0D0D; }
+:global(html.dark .tappa-dettaglio) { --td-bg: #0D0D0D; }
 .comuni-tappa { font-size: 0.9rem; line-height: 1.6; color: var(--c-tx); }
 .scheda-tappa {
   /* accanto al pallino della tappa: posizione calcolata (left/top), sempre dentro la mappa */
@@ -900,6 +923,30 @@ function chiudiTappa() {
   --td-bg: #fff;
 }
 .scheda-tappa.in-attesa { visibility: hidden; }
+/* Foto in testa alla scheda: occupa la parte alta e sfuma nel fondo; il testo resta sul fondo pieno */
+.st-foto {
+  margin: -0.7rem -0.85rem 0; height: 5.5rem; border-radius: 1rem 1rem 0 0; overflow: hidden; position: relative;
+}
+.st-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-foto::after {
+  /* sfuma fino al fondo pieno un po' prima del bordo: niente filo scuro tra foto e testo */
+  content: ''; position: absolute; inset: 0 0 -2px;
+  background: linear-gradient(to bottom, transparent 25%, var(--td-bg) 88%);
+}
+.st-foto + .st-testa { margin-top: -0.6rem; position: relative; }
+.st-crediti {
+  position: absolute; z-index: 1; top: 0.4rem; left: 0.45rem; width: 1.5rem; height: 1.5rem; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700;
+  background: rgba(28,25,23,.78); color: #fff; text-decoration: none;
+}
+.td-foto-testa { margin: -1.1rem -1.2rem 1rem; position: relative; }
+.td-foto-testa img {
+  width: 100%; height: 11rem; object-fit: cover; display: block; border-radius: 1.1rem 1.1rem 0 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+}
+@media (min-width: 768px) { .td-foto-testa img { height: 14rem; } }
+.td-foto-testa figcaption { padding: 0.25rem 1.2rem 0; font-size: 0.72rem; color: var(--c-tx3); text-align: right; }
+.td-foto-testa figcaption a { color: inherit; text-decoration: underline; }
 .scheda-tappa.senza-freccia::after { display: none; }
 /* freccetta verso il pallino */
 .scheda-tappa::after {
@@ -908,7 +955,7 @@ function chiudiTappa() {
 }
 .scheda-tappa.sopra::after { bottom: -7px; border-right: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
 .scheda-tappa.sotto::after { top: -7px; border-left: 1px solid var(--c-line); border-top: 1px solid var(--c-line); }
-:global(html.dark) .scheda-tappa { --td-bg: #161413; }
+:global(html.dark .scheda-tappa) { --td-bg: #161413; }
 .st-testa { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
 .st-testa .eyebrow { margin-bottom: 0.15rem; font-size: 0.66rem; }
 .st-chiudi {
@@ -1056,6 +1103,7 @@ function chiudiTappa() {
   .st-numeri { margin-top: 0.35rem; font-size: 0.82rem; }
   .st-profilo { height: 1.7rem; margin-top: 0.35rem; }
   .st-azioni { margin-top: 0.45rem; }
+  .st-foto { margin: -0.6rem -0.75rem 0; height: 4rem; }
   .st-freccia, .st-dettagli { padding: 0.45rem 0.75rem; }
 }
 </style>
