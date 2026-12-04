@@ -525,6 +525,7 @@ function chiudiTappa() {
             </div>
             <button type="button" class="st-chiudi" aria-label="Chiudi la scheda del monumento" @click="chiudiMonumento">✕</button>
           </header>
+          <p v-if="monumentoDettaglio.m.unesco" class="sm-unesco"><span class="sm-unesco-sigla">UNESCO</span> Patrimonio dell'umanità · {{ monumentoDettaglio.m.unesco }}</p>
           <p class="sm-testo">{{ monumentoDettaglio.m.testo }}</p>
           <p v-if="monumentoDettaglio.giornata" class="sm-passaggio">
             <span class="sm-omino" aria-hidden="true">🥾</span>
@@ -1006,6 +1007,8 @@ function chiudiTappa() {
 .sm-testa .eyebrow { margin-bottom: 0.15rem; font-size: 0.66rem; }
 .sm-icona { flex: none; width: 3.4rem; height: 4rem; margin: -0.15rem 0 0 -0.15rem; }
 .sm-icona :deep(svg) { width: 100%; height: 100%; display: block; }
+.sm-unesco { font-size: 0.74rem; line-height: 1.35; color: var(--c-tx2); margin-top: 0.4rem; }
+.sm-unesco-sigla { display: inline-block; font-weight: 800; letter-spacing: 0.06em; font-size: 0.62rem; color: #fff; background: #1D5FA8; border-radius: 4px; padding: 0.1rem 0.35rem; margin-right: 0.25rem; vertical-align: 1px; }
 .sm-testo { font-size: 0.85rem; line-height: 1.45; color: var(--c-tx2); margin-top: 0.35rem; }
 .sm-passaggio { display: flex; gap: 0.4rem; align-items: baseline; font-size: 0.82rem; color: var(--c-tx); margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--c-line); }
 .sm-link { text-decoration: none; width: auto; }

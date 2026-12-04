@@ -331,6 +331,20 @@ function aggiungiMonumenti() {
     b.addEventListener('click', e => { e.stopPropagation(); emit('monumento', m.id) })
     markerMonumenti.push(new maplibregl.Marker({ element: b, anchor: 'bottom', offset: [0, -4] }).setLngLat([m.lng, m.lat]).addTo(map))
   }
+  mostraMonumenti()
+}
+/** i siti minori compaiono solo avvicinando la mappa: sull'Italia intera restano i più famosi */
+function mostraMonumenti() {
+  if (!map) return
+  const z = map.getZoom()
+  markerMonumenti.forEach((mk, i) => {
+    const via = z < (MONUMENTI[i].zoomMin ?? 0)
+    const e = mk.getElement()
+    if (e.classList.contains('nascosto') === via) return
+    e.classList.toggle('nascosto', via)
+    e.tabIndex = via ? -1 : 0
+    e.setAttribute('aria-hidden', String(via))
+  })
 }
 /** posizione a schermo di un monumento (per la scheda): la punta della miniatura */
 function proiettaMonumento(id: string) {
@@ -465,6 +479,7 @@ onMounted(async () => {
     el.value?.style.setProperty('--omino-s', String(Math.min(1, Math.max(0.45, 0.45 + (z - 5) * 0.11)).toFixed(3)))
   }
   map.on('zoom', scalaOmino)
+  map.on('zoom', mostraMonumenti)
   scalaOmino()
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.on('dragstart', () => { seguendo.value = false; vistaScelta = true })
@@ -635,6 +650,7 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
   z-index: 1; display: block; padding: 0; border: 0; background: none; cursor: pointer;
   width: calc(46px * (0.3 + var(--omino-s, 1) * 0.7)); height: calc(54px * (0.3 + var(--omino-s, 1) * 0.7));
 }
+:deep(.monumento-marker.nascosto) { visibility: hidden; pointer-events: none; }
 :deep(.monumento-marker svg) {
   width: 100%; height: 100%; display: block; overflow: visible;
   transform-origin: 50% 100%; transition: transform .18s ease;
