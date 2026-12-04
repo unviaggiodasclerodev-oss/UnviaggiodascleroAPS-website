@@ -116,7 +116,7 @@ function thumb(m: ViaggioMedia) {
 function nomeTappa(id: number | null) {
   return percorso.value?.tappe.find(t => t.id === id)?.nome ?? ''
 }
-// ── Diario giornaliero (allenamenti e cammino) ──────────────────────────────
+// ── Diario giornaliero del cammino (gli allenamenti non si mostrano) ──────────────────────────────
 const giornoScelto = ref<{ g: Giornata; coords: [number, number][] } | null>(null)
 /** Sulla mappa: la traccia del giorno scelto nel diario, altrimenti quella live delle ultime 24 h */
 const tracciaMappa = computed(() => giornoScelto.value?.coords ?? traccia.value)
@@ -137,10 +137,7 @@ function tornaAlLive() {
 }
 
 const giornateCammino = computed(() => diario.value.filter(g => g.tipo !== 'allenamento'))
-const giornateAllenamento = computed(() => diario.value.filter(g => g.tipo === 'allenamento'))
-const tabScelta = ref<'cammino' | 'allenamento' | null>(null)
-const tabDiario = computed(() => tabScelta.value ?? (giornateCammino.value.length ? 'cammino' : 'allenamento'))
-const giornateVisibili = computed(() => (tabDiario.value === 'cammino' ? giornateCammino.value : giornateAllenamento.value))
+const giornateVisibili = giornateCammino
 function totali(lista: Giornata[]) {
   const comuni = new Set(lista.flatMap(g => g.comuni))
   return {
@@ -151,13 +148,6 @@ function totali(lista: Giornata[]) {
   }
 }
 const totaliVisibili = computed(() => totali(giornateVisibili.value))
-const totaliAllenamento = computed(() => totali(giornateAllenamento.value))
-/** Prima della partenza, se il GPS è fresco Michele si sta allenando */
-const allenamentoInCorso = computed(() => {
-  void dataRiferimento.value
-  const p = posizioneGps.value
-  return fase.value === 'prima' && !demo.value && !!p && Date.now() - new Date(p.registrata_at).getTime() < 20 * 60_000
-})
 
 const fmtKm = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: n < 100 ? 1 : 0 })
 const fmtN = (n: number) => Math.round(n).toLocaleString('it-IT')
@@ -190,7 +180,7 @@ const riepilogo = computed<Periodo[]>(() => {
   const inizio = (d: Date) => settimana ? lunedi(d) : new Date(d.getFullYear(), d.getMonth(), 1, 12)
   const avanti = (d: Date) => settimana ? new Date(d.getTime() + 7 * giornoMs) : new Date(d.getFullYear(), d.getMonth() + 1, 1, 12)
   const date = lista.map(g => dataLocale(g.giorno)).sort((a, b) => a.getTime() - b.getTime())
-  // Anche i periodi senza uscite (km 0), così la serie nel tempo non inganna
+  // Anche i periodi senza cammino (km 0), così la serie nel tempo non inganna
   const fine = inizio(new Date(Math.max(date[date.length - 1].getTime(), Math.min(oggi.getTime(), date[date.length - 1].getTime() + 120 * giornoMs))))
   const out: Periodo[] = []
   for (let d = inizio(date[0]); d.getTime() <= fine.getTime(); d = avanti(d)) {
@@ -562,21 +552,6 @@ function chiudiTappa() {
               Dal 15 febbraio al 30 maggio 2027 potrai seguire Michele in diretta, passo dopo passo,
               da Santa Maria di Leuca a Verona.
             </p>
-            <div v-if="(posizioneGps || totaliAllenamento.giorni) && !demo" class="stato-righe mt-3">
-              <p v-if="allenamentoInCorso">
-                <span class="live-dot"></span>
-                <strong>Michele si sta allenando</strong>
-                <span class="tx3">· aggiornato {{ tempoFa(posizioneGps!.registrata_at) }}</span>
-              </p>
-              <p v-else-if="posizioneGps">
-                <span class="tx3">Ultimo allenamento tracciato</span>
-                <strong>{{ tempoFa(posizioneGps.registrata_at) }}</strong>
-              </p>
-              <p v-if="totaliAllenamento.giorni">
-                <span class="tx3">In preparazione:</span>
-                <strong>{{ totaliAllenamento.giorni }} {{ totaliAllenamento.giorni === 1 ? 'uscita' : 'uscite' }} · {{ fmtKm(totaliAllenamento.km) }} km · {{ fmtN(totaliAllenamento.su) }} m di salita</strong>
-              </p>
-            </div>
           </template>
 
           <template v-else-if="avanzamento && percorso">
@@ -616,19 +591,15 @@ function chiudiTappa() {
     </section>
 
     <!-- ── Diario giornaliero ─────────────────────────────────────────── -->
-    <section v-if="diario.length && !demo" id="diario" class="section-light pb-10 md:pb-16">
+    <section v-if="giornateCammino.length && !demo" id="diario" class="section-light pb-10 md:pb-16">
       <div class="section-pad">
         <span class="accent-bar"></span>
         <h2 class="text-3xl md:text-4xl font-bold tx mb-4">Diario</h2>
 
-        <div v-if="giornateCammino.length && giornateAllenamento.length" class="tabs-diario" role="tablist">
-          <button type="button" role="tab" :aria-selected="tabDiario === 'cammino'" :class="tabDiario === 'cammino' && 'attiva'" @click="tabScelta = 'cammino'">Il cammino</button>
-          <button type="button" role="tab" :aria-selected="tabDiario === 'allenamento'" :class="tabDiario === 'allenamento' && 'attiva'" @click="tabScelta = 'allenamento'">Allenamenti</button>
-        </div>
-        <p v-else class="eyebrow mb-3">{{ tabDiario === 'cammino' ? 'Il cammino' : 'Gli allenamenti verso la partenza' }}</p>
+        <p class="eyebrow mb-3">Il cammino</p>
 
         <p class="totali">
-          <span><strong>{{ totaliVisibili.giorni }}</strong> {{ tabDiario === 'cammino' ? (totaliVisibili.giorni === 1 ? 'giorno' : 'giorni') : (totaliVisibili.giorni === 1 ? 'uscita' : 'uscite') }}</span>
+          <span><strong>{{ totaliVisibili.giorni }}</strong> {{ totaliVisibili.giorni === 1 ? 'giorno' : 'giorni' }}</span>
           <span><strong>{{ fmtKm(totaliVisibili.km) }}</strong> km</span>
           <span><strong>{{ fmtN(totaliVisibili.su) }}</strong> m di salita</span>
           <span v-if="totaliVisibili.comuni"><strong>{{ totaliVisibili.comuni }}</strong> {{ totaliVisibili.comuni === 1 ? 'comune' : 'comuni' }}</span>
@@ -648,14 +619,14 @@ function chiudiTappa() {
           <div class="colonne" role="list" @mouseleave="periodoAttivo = null">
             <button v-for="(p, i) in riepilogo" :key="p.chiave" type="button" role="listitem" class="colonna"
               :class="[p.corrente && 'corrente', periodoAttivo === i && 'attiva']"
-              :aria-label="`${p.titolo}: ${fmtKm(p.km)} km, ${p.uscite} ${p.uscite === 1 ? 'uscita' : 'uscite'}, ${fmtN(p.su)} metri di salita`"
+              :aria-label="`${p.titolo}: ${fmtKm(p.km)} km, ${p.uscite} ${p.uscite === 1 ? 'giorno' : 'giorni'} di cammino, ${fmtN(p.su)} metri di salita`"
               @mouseenter="periodoAttivo = i" @focus="periodoAttivo = i" @blur="periodoAttivo = null" @click="periodoAttivo = periodoAttivo === i ? null : i">
               <span class="valore" :class="(indiciEtichettati.has(i) || periodoAttivo === i) && p.km > 0 && 'visibile'">{{ fmtKm(p.km) }}</span>
               <span class="barra-col" :style="{ height: p.km > 0 ? Math.max(3, (p.km / kmMax) * 100) + '%' : '0' }"></span>
               <span class="asse">{{ p.etichetta }}</span>
               <span v-if="periodoAttivo === i" class="tip" role="tooltip">
                 <strong>{{ p.titolo }}</strong>
-                <span>{{ fmtKm(p.km) }} km · {{ p.uscite }} {{ p.uscite === 1 ? 'uscita' : 'uscite' }}</span>
+                <span>{{ fmtKm(p.km) }} km · {{ p.uscite }} {{ p.uscite === 1 ? 'giorno' : 'giorni' }}</span>
                 <span>{{ fmtN(p.su) }} m di salita</span>
               </span>
             </button>
@@ -923,9 +894,6 @@ function chiudiTappa() {
 }
 @media (min-width: 768px) { .giorno-mappa { bottom: auto; top: 0.75rem; left: 50%; transform: translateX(-50%); } }
 
-.tabs-diario { display: inline-flex; padding: 3px; border-radius: 999px; border: 1px solid var(--c-line); margin-bottom: 1rem; }
-.tabs-diario button { font-size: 0.85rem; font-weight: 600; padding: 0.5rem 1rem; border-radius: 999px; color: var(--c-tx); cursor: pointer; }
-.tabs-diario button.attiva { background: var(--accent-bg); color: #fff; }
 
 .totali { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin-bottom: 1.25rem; color: var(--c-tx3); font-size: 0.95rem; }
 .totali strong { color: var(--c-tx); font-size: 1.35rem; font-weight: 800; margin-right: 0.2rem; }
