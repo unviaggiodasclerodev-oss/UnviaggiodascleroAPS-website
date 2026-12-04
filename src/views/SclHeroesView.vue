@@ -67,7 +67,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
               </svg>
             </button>
-            <div class="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl" style="background:#F05022">
+            <div class="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl" style="background:var(--accent-bg)">
               <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
               </svg>
@@ -78,7 +78,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
               se vorremo invitarti in diretta su YouTube.
             </p>
             <button @click="closeSuccessModal"
-              class="inline-flex items-center gap-2 text-sm font-semibold text-white px-6 py-3 rounded-full hover:opacity-90 transition-all" style="background:#F05022">
+              class="inline-flex items-center gap-2 text-sm font-semibold text-white px-6 py-3 rounded-full hover:opacity-90 transition-all" style="background:var(--accent-bg)">
               Continua
             </button>
           </div>
@@ -96,8 +96,8 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
             <!-- Page header -->
             <div class="text-center mb-6 reveal">
               <span class="accent-bar accent-bar-center"></span>
-              <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:#F05022">Community</p>
-              <h1 class="text-4xl md:text-5xl font-bold tx mb-4">scl<span style="color:#F05022">HEROES</span></h1>
+              <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:var(--accent-tx)">Community</p>
+              <h1 class="text-4xl md:text-5xl font-bold tx mb-4">scl<span style="color:var(--accent-tx)">HEROES</span></h1>
               <p class="tx2 text-lg max-w-xl mx-auto leading-relaxed">
                 Condividi la tua storia: le più toccanti verranno invitate in diretta su YouTube
                 per dar voce a una community vera — e diventare episodi di un podcast.
@@ -107,20 +107,20 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
             <!-- Live submission counter -->
             <div v-if="submissionCount !== null" class="text-center mb-6 reveal">
               <p class="text-sm tx3">
-                <span class="text-2xl font-bold" style="color:#F05022">{{ submissionCount }}</span>
+                <span class="text-2xl font-bold" style="color:var(--accent-tx)">{{ submissionCount }}</span>
                 <span class="ml-2">storie condivise finora</span>
               </p>
             </div>
 
             <!-- Journey steps -->
             <div class="mb-14 reveal">
-              <h2 class="text-center text-xs font-bold tracking-wide uppercase mb-8" style="color:#F05022">Il percorso dello sclHERO</h2>
+              <h2 class="text-center text-xs font-bold tracking-wide uppercase mb-8" style="color:var(--accent-tx)">Il percorso dello sclHERO</h2>
               <div class="relative">
                 <!-- Connector line (desktop only) -->
                 <div class="hidden md:block absolute top-7 left-[10%] right-[10%] h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" aria-hidden="true"></div>
                 <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
                   <div v-for="item in JOURNEY_STEPS" :key="item.step" class="flex flex-col items-center text-center gap-3">
-                    <div class="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-md" style="background:#F05022">
+                    <div class="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-md" style="background:var(--accent-bg)">
                       {{ item.step }}
                     </div>
                     <div>
@@ -139,7 +139,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
                   <!-- Full name -->
                   <div>
                     <label class="block text-sm font-semibold tx mb-1.5" for="nome">
-                      Nome e cognome <span style="color:#F05022">*</span>
+                      Nome e cognome <span style="color:var(--accent-tx)">*</span>
                     </label>
                     <input
                       id="nome" v-model="form.nome" type="text" required autocomplete="name"
@@ -151,7 +151,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
                   <!-- Email -->
                   <div>
                     <label class="block text-sm font-semibold tx mb-1.5" for="email">
-                      Email <span style="color:#F05022">*</span>
+                      Email <span style="color:var(--accent-tx)">*</span>
                     </label>
                     <input
                       id="email" v-model="form.email" type="email" required autocomplete="email"
@@ -163,7 +163,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
                   <!-- Phone -->
                   <div>
                     <label class="block text-sm font-semibold tx mb-1.5" for="telefono">
-                      Numero di telefono <span style="color:#F05022">*</span>
+                      Numero di telefono <span style="color:var(--accent-tx)">*</span>
                     </label>
                     <input
                       id="telefono" v-model="form.telefono" type="tel" required autocomplete="tel"
@@ -175,7 +175,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
                   <!-- Instagram -->
                   <div>
                     <label class="block text-sm font-semibold tx mb-1.5" for="instagram">
-                      Profilo Instagram <span style="color:#F05022">*</span>
+                      Profilo Instagram <span style="color:var(--accent-tx)">*</span>
                     </label>
                     <input
                       id="instagram" v-model="form.instagram" type="text" required autocomplete="off"
@@ -213,7 +213,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
                   <!-- Story -->
                   <div>
                     <label class="block text-sm font-semibold tx mb-1.5" for="storia">
-                      La tua storia <span style="color:#F05022">*</span>
+                      La tua storia <span style="color:var(--accent-tx)">*</span>
                     </label>
                     <textarea
                       id="storia" v-model="form.storia" required rows="7"
@@ -289,7 +289,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
           <div class="max-w-5xl mx-auto">
             <div class="text-center mb-10 reveal">
               <span class="accent-bar accent-bar-center"></span>
-              <p class="text-xs font-semibold tracking-widest uppercase mb-3" style="color:#F05022">Wall of Heroes</p>
+              <p class="text-xs font-semibold tracking-widest uppercase mb-3" style="color:var(--accent-tx)">Wall of Heroes</p>
               <h2 class="text-3xl font-bold tx">Le storie dei nostri sclHEROES</h2>
             </div>
 
@@ -318,7 +318,7 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
                 <div class="relative z-10 p-5 flex items-center justify-between">
                   <span class="text-[10px] font-bold tracking-[0.2em] uppercase px-2.5 py-1 rounded-full backdrop-blur-sm"
                     :class="isPlaceholder(hero) ? 'text-stone-500 border border-stone-300' : 'text-white/80 border border-white/20'">
-                    scl<span style="color:#F05022">HEROES</span>
+                    scl<span style="color:var(--accent-tx)">HEROES</span>
                   </span>
                   <!-- Live indicator -->
                   <span v-if="hero.diretta_at" class="flex items-center gap-1.5 text-[10px] font-bold text-white px-2.5 py-1 rounded-full backdrop-blur-sm" style="background:rgba(240,80,34,0.85)">
@@ -333,14 +333,14 @@ function isPlaceholder(hero: { foto_url: string | null; created_at: string }) {
 
                   <!-- Diretta info -->
                   <div v-if="hero.diretta_at" class="flex items-center gap-2 mb-4">
-                    <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" style="color:#F05022" viewBox="0 0 24 24">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" style="color:var(--accent-tx)" viewBox="0 0 24 24">
                       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
                     </svg>
                     <span class="text-xs font-medium" :class="isPlaceholder(hero) ? 'text-stone-500' : 'text-white/70'">{{ formatLiveDate(hero.diretta_at) }}</span>
                   </div>
 
                   <!-- CTA -->
-                  <div class="flex items-center gap-2 text-xs font-semibold group-hover:gap-3 transition-all"  style="color:#F05022">
+                  <div class="flex items-center gap-2 text-xs font-semibold group-hover:gap-3 transition-all"  style="color:var(--accent-tx)">
                     <svg class="w-7 h-7 shrink-0" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/>
                     </svg>

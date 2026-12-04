@@ -80,7 +80,7 @@ onUnmounted(() => { document.removeEventListener('keydown', onKey); document.bod
 .lb-media img, .lb-media video { max-width: 100%; max-height: calc(100svh - 10rem); object-fit: contain; border-radius: 0.75rem; }
 .lb-media iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 0.75rem; max-height: calc(100svh - 10rem); }
 .lb-cap { color: #fff; padding: 0 0.25rem; }
-.lb-meta { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F05022; display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.lb-meta { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-tx); display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .lb-n { margin-left: auto; color: rgba(255,255,255,.5); }
 .lb-text { margin-top: 0.25rem; font-size: 0.95rem; line-height: 1.5; color: rgba(255,255,255,.85); }
 .lb-x {

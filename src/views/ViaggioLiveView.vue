@@ -331,25 +331,65 @@ function trattoTappa(id: number): [number, number][] | null {
   const da = p.tappe[i - 1].km, a = p.tappe[i].km
   return p.coordinate.filter((_, j) => p.cumKm[j] >= da - 0.01 && p.cumKm[j] <= a + 0.01)
 }
-/** Spazio occupato dalla scheda della tappa sopra la mappa (in basso su telefono, a sinistra su computer) */
-function spazioScheda() {
-  const w = document.getElementById('mappa-live')?.clientWidth ?? 1000
-  return w < 768 ? { bottom: 190 } : { left: 360 }
+// Da dove è stata aperta la tappa: dalla mappa (scheda accanto al pallino) o dall'elenco (pannello lì sotto)
+const origineTappa = ref<'mappa' | 'lista' | null>(null)
+const schedaEl = ref<HTMLElement | null>(null)
+const schedaPos = ref<{ left: number; top: number; freccia: number; sotto: boolean } | null>(null)
+/** Mette la scheda accanto al pallino della tappa, sempre dentro la mappa.
+ *  adatta = true: se non c'è spazio sposta un po' la mappa (all'apertura), mai la pagina. */
+function posizionaScheda(adatta = false) {
+  const t = tappaDettaglio.value?.t
+  const card = schedaEl.value
+  if (!t || !card || origineTappa.value !== 'mappa') return
+  const pr = mappa.value?.proietta(t.lng, t.lat)
+  if (!pr || !pr.w) return
+  const M = 8, ALTO = 54, BASSO = 26, GAP = 16
+  const cw = card.offsetWidth, ch = card.offsetHeight
+  const spazioSopra = pr.y - GAP - ALTO, spazioSotto = pr.h - BASSO - pr.y - GAP
+  const fuori = pr.x < 20 || pr.x > pr.w - 20 || pr.y < ALTO || pr.y > pr.h - BASSO
+  if (adatta && (fuori || (spazioSopra < ch && spazioSotto < ch))) {
+    // porta il pallino dove la scheda ci sta sopra (o sotto, se la mappa è bassa)
+    const yVoluta = ch + GAP + ALTO + 6 <= pr.h - BASSO - 20 ? ALTO + ch + GAP + 6 : pr.h / 2
+    const xVoluta = Math.min(Math.max(pr.x, cw / 2 + M), pr.w - cw / 2 - M)
+    mappa.value?.spostaDi(pr.x - xVoluta, pr.y - yVoluta)
+    return
+  }
+  const sotto = spazioSopra < ch && spazioSotto > spazioSopra
+  let top = sotto ? pr.y + GAP : pr.y - GAP - ch
+  top = Math.min(Math.max(top, M), pr.h - ch - M)
+  const left = Math.min(Math.max(pr.x - cw / 2, M), pr.w - cw - M)
+  schedaPos.value = { left, top, sotto, freccia: Math.min(Math.max(pr.x - left, 18), cw - 18) }
 }
+let rafScheda = 0
+function seguiScheda() {
+  if (!rafScheda) rafScheda = requestAnimationFrame(() => { rafScheda = 0; posizionaScheda() })
+}
+onMounted(() => window.addEventListener('resize', seguiScheda))
+onUnmounted(() => { window.removeEventListener('resize', seguiScheda); cancelAnimationFrame(rafScheda) })
+
 function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = false) {
   const chiudi = tappaScelta.value === t.id && !daMappa
-  tappaScelta.value = chiudi ? null : t.id
+  if (chiudi) { chiudiTappa(); return }
+  tappaScelta.value = t.id
+  origineTappa.value = daMappa ? 'mappa' : 'lista'
   puntoProfilo.value = null
-  if (chiudi) { mappa.value?.evidenziaTratto(null); return }
   giornoScelto.value = null
   caricaInfoTappe()
-  const tratto = trattoTappa(t.id)
-  if (tratto) mappa.value?.evidenziaTratto(tratto, spazioScheda())
-  else { mappa.value?.evidenziaTratto(null); mappa.value?.vaiA(t.lng, t.lat, 10) }
-  // la scheda compare sulla mappa: la si porta in vista (dalla lista delle tappe)
-  if (!daMappa) document.getElementById('mappa-live')?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  // Dalla mappa la vista non salta: si evidenzia il tratto e la scheda si apre accanto al pallino.
+  // Dall'elenco la pagina resta ferma: il pannello si apre lì sotto e la mappa (più su) inquadra il tratto.
+  mappa.value?.evidenziaTratto(trattoTappa(t.id), !daMappa)
+  if (daMappa) {
+    schedaPos.value = null
+    nextTick(() => posizionaScheda(true))
+  } else {
+    nextTick(() => {
+      const el = document.getElementById('dettaglio-tappa')
+      if (el && el.getBoundingClientRect().top > window.innerHeight - 120) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    })
+  }
 }
 function apriDettagliTappa() {
+  origineTappa.value = 'lista'
   nextTick(() => document.getElementById('dettaglio-tappa')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 function scegliTappaId(id: number, daMappa = false) {
@@ -358,6 +398,8 @@ function scegliTappaId(id: number, daMappa = false) {
 }
 function chiudiTappa() {
   tappaScelta.value = null
+  origineTappa.value = null
+  schedaPos.value = null
   mappa.value?.evidenziaTratto(null)
 }
 
@@ -372,7 +414,7 @@ function chiudiTappa() {
         :traccia="tracciaMappa" :etichetta="etichettaMichele" :in-movimento="micheleInMovimento"
         :indice-fatto="fase === 'prima' ? 0 : (avanzamento?.index ?? 0)"
         @apri-media="(items, start) => (lightbox = { items, start })"
-        @tappa="id => scegliTappaId(id, true)" />
+        @tappa="id => scegliTappaId(id, true)" @vista="seguiScheda" />
 
       <div v-if="giornoScelto" class="giorno-mappa">
         <span>
@@ -383,7 +425,9 @@ function chiudiTappa() {
 
       <!-- Scheda rapida della tappa scelta, sopra la mappa -->
       <Transition name="scheda">
-        <article v-if="tappaDettaglio" class="scheda-tappa" :key="tappaDettaglio.t.id" aria-live="polite">
+        <article v-if="tappaDettaglio && origineTappa === 'mappa'" ref="schedaEl" :key="tappaDettaglio.t.id"
+          :class="['scheda-tappa', schedaPos?.sotto ? 'sotto' : 'sopra', !schedaPos && 'in-attesa']" aria-live="polite"
+          :style="schedaPos ? { left: schedaPos.left + 'px', top: schedaPos.top + 'px', '--freccia': schedaPos.freccia + 'px' } : {}">
           <header class="st-testa">
             <p class="eyebrow">Tappa {{ tappaDettaglio.t.id }} di {{ percorso?.tappe.length }} · {{ formatData(tappaDettaglio.t.data) }}</p>
             <button type="button" class="st-chiudi" aria-label="Chiudi la scheda della tappa" @click="chiudiTappa">✕</button>
@@ -583,7 +627,7 @@ function chiudiTappa() {
           </button>
         </li>
       </ol>
-      <div v-if="tappaDettaglio" id="dettaglio-tappa" class="section-pad">
+      <div v-if="tappaDettaglio && origineTappa === 'lista'" id="dettaglio-tappa" class="section-pad">
         <article class="tappa-dettaglio" :key="tappaDettaglio.t.id">
           <header class="td-testa">
             <div>
@@ -738,7 +782,7 @@ function chiudiTappa() {
 @keyframes blink { 50% { opacity: .25; } }
 
 .stato-card { max-width: 46rem; }
-.eyebrow { color: #F05022; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 0.35rem; }
+.eyebrow { color: var(--accent-tx); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 0.35rem; }
 .titolo {
   font-family: "Barlow Condensed", sans-serif; font-weight: 800; text-transform: uppercase;
   font-size: clamp(2.2rem, 9vw, 3.75rem); line-height: 1; margin-bottom: 0.75rem; color: var(--c-tx);
@@ -763,13 +807,13 @@ function chiudiTappa() {
 }
 .giorno-mappa button {
   font-weight: 700; font-size: 0.75rem; padding: 0.35rem 0.7rem; border-radius: 999px;
-  background: #F05022; color: #fff; cursor: pointer;
+  background: var(--accent-bg); color: #fff; cursor: pointer;
 }
 @media (min-width: 768px) { .giorno-mappa { bottom: auto; top: 0.75rem; left: 50%; transform: translateX(-50%); } }
 
 .tabs-diario { display: inline-flex; padding: 3px; border-radius: 999px; border: 1px solid var(--c-line); margin-bottom: 1rem; }
 .tabs-diario button { font-size: 0.85rem; font-weight: 600; padding: 0.5rem 1rem; border-radius: 999px; color: var(--c-tx); cursor: pointer; }
-.tabs-diario button.attiva { background: #F05022; color: #fff; }
+.tabs-diario button.attiva { background: var(--accent-bg); color: #fff; }
 
 .totali { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin-bottom: 1.25rem; color: var(--c-tx3); font-size: 0.95rem; }
 .totali strong { color: var(--c-tx); font-size: 1.35rem; font-weight: 800; margin-right: 0.2rem; }
@@ -817,7 +861,7 @@ function chiudiTappa() {
 }
 .giornata.scelta { border-color: #F05022; box-shadow: 0 0 0 1px #F05022; }
 .giornata header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
-.giornata .tipo { font-size: 0.7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #F05022; }
+.giornata .tipo { font-size: 0.7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-tx); }
 .giornata time { font-size: 0.85rem; color: var(--c-tx3); text-transform: capitalize; }
 .giornata .km { font-size: 0.9rem; }
 .giornata .km strong { font-size: 1.9rem; font-weight: 800; line-height: 1; margin-right: 0.15rem; }
@@ -827,7 +871,7 @@ function chiudiTappa() {
 .giornata footer { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.25rem; }
 .azione-giornata {
   font-size: 0.8rem; font-weight: 700; padding: 0.5rem 0.9rem; border-radius: 999px; cursor: pointer;
-  background: #F05022; color: #fff;
+  background: var(--accent-bg); color: #fff;
 }
 .azione-giornata.secondaria { background: transparent; color: var(--c-tx); border: 1px solid var(--c-line); }
 .azione-giornata:disabled { opacity: .6; cursor: default; }
@@ -839,15 +883,21 @@ function chiudiTappa() {
 :global(html.dark) .tappa-dettaglio { --td-bg: #0D0D0D; }
 .comuni-tappa { font-size: 0.9rem; line-height: 1.6; color: var(--c-tx); }
 .scheda-tappa {
-  position: absolute; z-index: 4; left: 0.6rem; right: 0.6rem; bottom: 2.1rem;
-  background: var(--td-bg); color: var(--c-tx); border-radius: 1rem; padding: 0.75rem 0.9rem 0.7rem;
+  /* accanto al pallino della tappa: posizione calcolata (left/top), sempre dentro la mappa */
+  position: absolute; z-index: 4; left: 0; top: 0; width: min(19.5rem, calc(100% - 1rem));
+  background: var(--td-bg); color: var(--c-tx); border-radius: 1rem; padding: 0.7rem 0.85rem 0.65rem;
   box-shadow: 0 10px 30px rgba(0,0,0,.22); border: 1px solid var(--c-line);
   --td-bg: #fff;
 }
-:global(html.dark) .scheda-tappa { --td-bg: #161413; }
-@media (min-width: 768px) {
-  .scheda-tappa { left: 0.75rem; right: auto; bottom: auto; top: 4.25rem; width: 21rem; }
+.scheda-tappa.in-attesa { visibility: hidden; }
+/* freccetta verso il pallino */
+.scheda-tappa::after {
+  content: ''; position: absolute; left: var(--freccia, 50%); width: 14px; height: 14px; margin-left: -7px;
+  background: var(--td-bg); transform: rotate(45deg);
 }
+.scheda-tappa.sopra::after { bottom: -7px; border-right: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
+.scheda-tappa.sotto::after { top: -7px; border-left: 1px solid var(--c-line); border-top: 1px solid var(--c-line); }
+:global(html.dark) .scheda-tappa { --td-bg: #161413; }
 .st-testa { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
 .st-testa .eyebrow { margin-bottom: 0.15rem; font-size: 0.66rem; }
 .st-chiudi {
@@ -859,7 +909,7 @@ function chiudiTappa() {
 .scheda-tappa .td-stato { display: inline-block; font-size: 0.66rem; padding: 0.2rem 0.55rem; }
 .st-numeri { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.55rem; font-size: 0.85rem; color: var(--c-tx3); }
 .st-numeri strong { color: var(--c-tx); font-variant-numeric: tabular-nums; }
-.st-profilo { display: block; width: 100%; height: 2.6rem; margin-top: 0.5rem; }
+.st-profilo { display: block; width: 100%; height: 2.2rem; margin-top: 0.45rem; }
 .st-profilo .area { fill: rgba(240, 80, 34, 0.16); }
 .st-profilo .linea { fill: none; stroke: #F05022; stroke-width: 1.75; stroke-linejoin: round; }
 .st-azioni { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
@@ -868,16 +918,16 @@ function chiudiTappa() {
   border: 1px solid var(--c-line); color: var(--c-tx);
 }
 .st-freccia:disabled { opacity: .35; cursor: default; }
-.st-dettagli { margin-left: auto; background: #F05022; border-color: #F05022; color: #fff; }
-.scheda-enter-active, .scheda-leave-active { transition: opacity .2s ease, transform .2s ease; }
-.scheda-enter-from, .scheda-leave-to { opacity: 0; transform: translateY(8px); }
+.st-dettagli { margin-left: auto; background: var(--accent-bg); border-color: var(--accent-bg); color: #fff; }
+.scheda-enter-active, .scheda-leave-active { transition: opacity .18s ease; }
+.scheda-enter-from, .scheda-leave-to { opacity: 0; }
 .td-testa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.5rem 1rem; }
 .td-stato {
   font-size: 0.72rem; font-weight: 700; padding: 0.3rem 0.7rem; border-radius: 999px;
   border: 1px solid var(--c-line); color: var(--c-tx3); white-space: nowrap;
 }
-.td-stato.fatta { background: #F05022; border-color: #F05022; color: #fff; }
-.td-stato.prossima { border-color: #F05022; color: #F05022; }
+.td-stato.fatta { background: var(--accent-bg); border-color: var(--accent-bg); color: #fff; }
+.td-stato.prossima { border-color: #F05022; color: var(--accent-tx); }
 .td-numeri { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem 1rem; margin-top: 1rem; }
 .td-numeri dt { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-tx3); }
 .td-numeri dd { font-size: 1.1rem; font-weight: 700; color: var(--c-tx); font-variant-numeric: tabular-nums; }
@@ -948,12 +998,12 @@ function chiudiTappa() {
 .tappa .n {
   grid-row: span 2; width: 1.75rem; height: 1.75rem; border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 0.75rem; font-weight: 700; border: 2px solid #F05022; color: #F05022;
+  font-size: 0.75rem; font-weight: 700; border: 2px solid #F05022; color: var(--accent-tx);
 }
 .tappa .data { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-tx3); }
 .tappa .nome { font-weight: 700; font-size: 0.92rem; line-height: 1.2; }
 .tappa .km { grid-column: 2; font-size: 0.72rem; color: var(--c-tx3); }
-.tappa.fatta .n { background: #F05022; color: #fff; }
+.tappa.fatta .n { background: var(--accent-bg); color: #fff; }
 .tappa.prossima { border-color: #F05022; box-shadow: 0 0 0 3px rgba(240,80,34,.15); }
 
 /* Diario: 2 colonne su mobile, di più dove c'è spazio */

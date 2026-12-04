@@ -77,7 +77,7 @@ function dismissCta() {
       <div class="relative z-10 p-2 flex items-center justify-between gap-1">
         <span class="text-[7px] font-bold tracking-wide uppercase px-1.5 py-0.5 rounded-full backdrop-blur-sm"
           :class="isPlaceholder ? 'text-stone-500 border border-stone-300' : 'text-white/80 border border-white/20'">
-          scl<span style="color:#F05022">HEROES</span>
+          scl<span style="color:var(--accent-tx)">HEROES</span>
         </span>
         <span class="flex items-center gap-1 shrink-0 text-[7px] font-bold text-white px-1.5 py-0.5 rounded-full" style="background:rgba(240,80,34,0.9)">
           <span class="w-1 h-1 rounded-full bg-white animate-pulse"></span>
@@ -88,7 +88,7 @@ function dismissCta() {
       <div class="relative z-10 mt-auto p-2.5">
         <h3 class="font-bold text-xs leading-tight mb-1" :class="isPlaceholder ? 'text-stone-800' : 'text-white'">{{ nextLive.nome }}</h3>
         <p class="text-[9px] font-medium mb-1.5" :class="isPlaceholder ? 'text-stone-500' : 'text-white/70'">{{ formatLive(nextLive.diretta_at!) }}</p>
-        <p class="text-[10px] font-semibold" style="color:#F05022">Guarda la diretta →</p>
+        <p class="text-[10px] font-semibold" style="color:var(--accent-tx)">Guarda la diretta →</p>
       </div>
     </a>
   </div>

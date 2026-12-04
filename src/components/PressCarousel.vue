@@ -38,7 +38,7 @@ const categoryLabel: Record<string, string> = {
       <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-10 reveal">
         <div>
           <span class="accent-bar"></span>
-          <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:#F05022">Rassegna stampa</p>
+          <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:var(--accent-tx)">Rassegna stampa</p>
           <h2 class="text-3xl md:text-4xl font-bold font-display tx">
             Parlano di noi
           </h2>
@@ -107,7 +107,7 @@ const categoryLabel: Record<string, string> = {
           <!-- Content -->
           <div class="p-5 flex flex-col flex-1">
             <div class="flex items-center gap-2 mb-3">
-              <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background:rgba(240,80,34,0.1); color:#F05022">
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background:rgba(240,80,34,0.06); color:var(--accent-tx)">
                 {{ categoryLabel[item.categoria] ?? item.categoria }}
               </span>
               <span class="tx3 text-xs">{{ item.fonte }}</span>

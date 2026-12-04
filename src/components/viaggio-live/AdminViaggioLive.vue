@@ -439,10 +439,10 @@ onMounted(async () => {
   font-size: 0.8rem; font-weight: 600; padding: 0.45rem 0.9rem; border-radius: 999px;
   background: var(--c-bg2h); color: var(--c-tx2);
 }
-.seg button.on { background: #F05022; color: #fff; }
+.seg button.on { background: var(--accent-bg); color: #fff; }
 .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; color: var(--c-tx); }
 .btn {
-  justify-self: start; background: #F05022; color: #fff; font-weight: 700; font-size: 0.88rem;
+  justify-self: start; background: var(--accent-bg); color: #fff; font-weight: 700; font-size: 0.88rem;
   padding: 0.65rem 1.4rem; border-radius: 999px;
 }
 .btn:disabled { opacity: 0.45; }

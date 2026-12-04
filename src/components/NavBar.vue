@@ -136,7 +136,7 @@ function navigateTo(path) {
     <!-- GoFundMe ribbon -->
     <Transition name="ribbon">
       <div v-if="showBanner && hasSolidHeader"
-        :class="isDark ? 'bg-accent/90' : 'bg-accent'">
+        class="bg-accent">
         <div class="section-pad py-2 flex items-center justify-between gap-4">
           <div class="flex items-center gap-2 min-w-0 flex-wrap">
             <span :class="['text-xs font-semibold text-white shrink-0']">Sostieni il Viaggio 2027 —</span>
@@ -211,9 +211,9 @@ function navigateTo(path) {
   .patrocini-strip { position: relative; }
   .patrocini-strip-label {
     position: absolute; top: 0.22rem; left: 0; right: 0; text-align: center;
-    font-size: 0.5rem; letter-spacing: 0.2em; line-height: 1; color: #A8A29E;
+    font-size: 0.625rem; letter-spacing: 0.16em; line-height: 1; color: #57534E;
   }
-  .patrocini-strip img { height: min(calc(var(--patrocini-h) - 1.3rem), 9.4vw); }
+  .patrocini-strip img { height: min(calc(var(--patrocini-h) - 1.45rem), 9.4vw); }
   .patrocini-strip-inner {
     gap: clamp(0.4rem, 2.5vw, 0.75rem); padding: 0.8rem clamp(0.4rem, 2.5vw, 0.75rem) 0.2rem;
   }

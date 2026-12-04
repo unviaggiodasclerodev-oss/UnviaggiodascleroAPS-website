@@ -63,7 +63,7 @@ function imgSrc(immagine: string): string {
             <!-- Header -->
             <div class="text-center mb-10 reveal">
               <span class="accent-bar accent-bar-center"></span>
-              <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:#F05022">Rassegna</p>
+              <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:var(--accent-tx)">Rassegna</p>
               <h1 class="text-4xl md:text-5xl font-bold tx mb-4">Media</h1>
               <p class="tx2 text-lg max-w-xl mx-auto leading-relaxed">
                 Articoli, video, interviste e apparizioni sui media
@@ -93,7 +93,7 @@ function imgSrc(immagine: string): string {
 
                 <!-- Intestazione mese -->
                 <div class="flex items-center gap-3 mb-7">
-                  <div class="w-1 h-7 rounded-full" style="background:#F05022"></div>
+                  <div class="w-1 h-7 rounded-full" style="background:var(--accent-bg)"></div>
                   <h3 class="text-xl font-bold tx">{{ gruppo.mese }}</h3>
                   <div class="flex-1 h-px bg-stone-200 dark:bg-stone-700"></div>
                   <span class="text-xs tx3 font-medium tabular-nums">
@@ -142,13 +142,13 @@ function imgSrc(immagine: string): string {
                     <!-- Testo -->
                     <div class="p-4 flex flex-col flex-1">
                       <div class="flex items-center gap-2 mb-2">
-                        <span class="text-xs font-semibold" style="color:#F05022">{{ articolo.fonte }}</span>
+                        <span class="text-xs font-semibold" style="color:var(--accent-tx)">{{ articolo.fonte }}</span>
                         <span class="tx3 text-xs">·</span>
                         <time class="text-xs tx3">{{ formatData(articolo.data) }}</time>
                       </div>
                       <h2 class="text-sm font-semibold tx line-clamp-2 leading-snug mb-1.5">{{ articolo.titolo }}</h2>
                       <p class="text-xs tx2 line-clamp-2 leading-relaxed flex-1">{{ articolo.descrizione }}</p>
-                      <div class="mt-3 flex items-center gap-1 text-xs font-medium" style="color:#F05022">
+                      <div class="mt-3 flex items-center gap-1 text-xs font-medium" style="color:var(--accent-tx)">
                         <span>{{ articolo.categoria === 'tv' ? 'Guarda' : 'Leggi' }}</span>
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>

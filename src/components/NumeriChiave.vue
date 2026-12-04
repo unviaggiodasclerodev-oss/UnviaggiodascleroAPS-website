@@ -45,7 +45,7 @@ onMounted(() => {
         style="background: linear-gradient(135deg, rgba(240,80,34,0.06) 0%, transparent 60%)">
         <div class="relative z-10 p-10 md:p-16">
           <span class="accent-bar"></span>
-          <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:#F05022">I numeri raccolti</p>
+          <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:var(--accent-tx)">I numeri raccolti</p>
           <h2 class="text-4xl md:text-5xl font-bold tx mb-5 max-w-2xl">
             Dal 2021 al 2026<br>siamo apparsi ovunque.
           </h2>
@@ -61,7 +61,7 @@ onMounted(() => {
           class="card-solid card-accent-top p-7 transition-all duration-[800ms] ease-[cubic-bezier(.4,0,.2,1)]"
           :class="visible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-[0.96]'"
           :style="{ transitionDelay: i * 110 + 'ms' }">
-          <p class="text-5xl font-bold mb-2 font-display" style="color:#F05022">{{ stat.value }}</p>
+          <p class="text-5xl font-bold mb-2 font-display" style="color:var(--accent-tx)">{{ stat.value }}</p>
           <p class="tx font-semibold text-sm mb-3 uppercase tracking-wide">{{ stat.unit }}</p>
           <p class="tx3 text-sm leading-relaxed">{{ stat.desc }}</p>
         </div>
@@ -74,7 +74,7 @@ onMounted(() => {
     <div class="section-pad">
       <div class="text-center mb-6 reveal">
         <span class="accent-bar accent-bar-center"></span>
-        <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:#F05022">La chiave del nuovo viaggio</p>
+        <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:var(--accent-tx)">La chiave del nuovo viaggio</p>
         <h2 class="text-4xl md:text-5xl font-bold tx max-w-3xl mx-auto">
           Il Viaggio è solo la partenza,<br>l&#39;obiettivo è la condivisione
         </h2>
@@ -86,7 +86,7 @@ onMounted(() => {
           :style="{ transitionDelay: i * 90 + 'ms' }">
           <div class="w-11 h-11 rounded-xl flex items-center justify-center mb-5 group-hover:scale-110 transition-all duration-300"
             style="background:rgba(240,80,34,0.12); border:1px solid rgba(240,80,34,0.25);">
-            <svg class="w-5 h-5" style="color:#F05022" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5" style="color:var(--accent-tx)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="item.icon"/>
             </svg>
           </div>

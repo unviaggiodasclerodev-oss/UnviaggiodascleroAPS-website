@@ -48,7 +48,7 @@ function toggleMute() {
         <div class="absolute inset-0 flex flex-col justify-end p-8 md:p-12 z-10">
           <p class="text-xs font-semibold tracking-widest uppercase mb-3 text-white/60">Il Viaggio 2027</p>
           <h2 class="text-4xl md:text-5xl font-bold font-display text-white mb-3">
-            Un'anteprima del <span style="color:#F05022">Viaggio 2027</span>
+            Un'anteprima del <span style="color:var(--accent-tx)">Viaggio 2027</span>
           </h2>
           <p class="text-white/65 max-w-xl leading-relaxed">
             Quattro mesi, 2.000 chilometri, una storia che continua.
@@ -91,15 +91,15 @@ function toggleMute() {
       <!-- Stats below video, same container -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 md:gap-6 mt-7">
         <div class="card-solid p-6 md:p-7 text-center">
-          <p class="text-4xl md:text-5xl font-bold font-display" style="color:#F05022">4</p>
+          <p class="text-4xl md:text-5xl font-bold font-display" style="color:var(--accent-tx)">4</p>
           <p class="tx2 text-xs mt-2 uppercase tracking-wide font-semibold">Mesi</p>
         </div>
         <div class="card-solid p-6 md:p-7 text-center">
-          <p class="text-4xl md:text-5xl font-bold font-display" style="color:#F05022">2.000+</p>
+          <p class="text-4xl md:text-5xl font-bold font-display" style="color:var(--accent-tx)">2.000+</p>
           <p class="tx2 text-xs mt-2 uppercase tracking-wide font-semibold">Chilometri</p>
         </div>
         <div class="card-solid p-6 md:p-7 text-center">
-          <p class="text-4xl md:text-5xl font-bold font-display" style="color:#F05022">2027</p>
+          <p class="text-4xl md:text-5xl font-bold font-display" style="color:var(--accent-tx)">2027</p>
           <p class="tx2 text-xs mt-2 uppercase tracking-wide font-semibold">Il prossimo Viaggio</p>
         </div>
       </div>

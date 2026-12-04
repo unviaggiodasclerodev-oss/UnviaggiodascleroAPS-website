@@ -3,8 +3,10 @@
 
 @variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --color-accent:  #F05022;
+/* Arancione del marchio. Per i TESTI e per gli sfondi che portano testo bianco si usa una tonalità
+   più scura (contrasto ≥ 4,5:1, WCAG AA); il #F05022 brillante resta per decorazioni, linee e grafici. */
+@theme inline {
+  --color-accent:  var(--accent-tx);
   --color-yellow:  #fef700;
   --color-accent-foreground: #FFFFFF;
 }
@@ -19,6 +21,8 @@
   --c-line: #E7E5E4;
   --c-bg2h: #F5F5F4;
   --c-ov:   rgba(255,255,255,.88);
+  --accent-tx: #C8401A;   /* testo arancione su chiaro: 5,0:1 */
+  --accent-bg: #C8401A;   /* sfondo arancione con testo bianco: 5,0:1 */
   --c-ovl:  rgba(255,255,255,.6);
 }
 html.dark {
@@ -28,10 +32,11 @@ html.dark {
   --c-line: rgba(255,255,255,.1);
   --c-bg2h: #1A1A1A;
   --c-ov:   rgba(0,0,0,.88);
+  --accent-tx: #F05022;   /* su scuro il brillante basta: 5,4:1 */
   --c-ovl:  rgba(0,0,0,.55);
 }
 
-@media (max-width: 640px) { :root { --patrocini-h: 3.25rem; } }
+@media (max-width: 640px) { :root { --patrocini-h: 3.4rem; } }
 
 @layer base {
   html { scroll-behavior: smooth; scroll-padding-top: var(--patrocini-h); -webkit-font-smoothing: antialiased; }
@@ -224,7 +229,7 @@ html.dark {
 
   /* Yellow highlight for titles */
   .title-yellow { color: #fef700; }
-  .title-accent { color: #F05022; }
+  .title-accent { color: var(--accent-tx); }
 
   /* Guinness badge */
   .guinness-badge {
@@ -333,3 +338,6 @@ html.dark {
     transform: none;
   }
 }
+
+/* Sfondi arancioni con testo: sempre la tonalità accessibile, anche in modalità scura */
+.bg-accent, .hover\:bg-accent:hover { background-color: var(--accent-bg); }

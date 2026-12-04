@@ -17,7 +17,7 @@ const { riapriBanner } = useCookieConsent()
 
             <div class="mb-10 reveal">
               <span class="accent-bar"></span>
-              <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:#F05022">Trasparenza</p>
+              <p class="text-xs font-semibold tracking-widest uppercase mb-4" style="color:var(--accent-tx)">Trasparenza</p>
               <h1 class="text-4xl md:text-5xl font-bold tx mb-4">Cookie Policy</h1>
               <p class="tx2">Ultimo aggiornamento: maggio 2026</p>
             </div>
@@ -128,7 +128,7 @@ const { riapriBanner } = useCookieConsent()
                 <button
                   @click="riapriBanner"
                   class="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold text-white hover:opacity-90 transition-all"
-                  style="background:#F05022"
+                  style="background:var(--accent-bg)"
                 >
                   Gestisci preferenze cookie
                 </button>

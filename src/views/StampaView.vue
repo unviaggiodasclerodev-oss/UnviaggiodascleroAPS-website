@@ -194,7 +194,7 @@ const faqs = [
 
         <!-- 1. Intestazione -->
         <header class="py-12 md:py-16 border-b edge">
-          <p class="text-xs font-semibold tracking-widest uppercase mb-3" style="color:#F05022">Media kit</p>
+          <p class="text-xs font-semibold tracking-widest uppercase mb-3" style="color:var(--accent-tx)">Media kit</p>
           <h1 class="text-4xl md:text-5xl font-bold tx mb-4">Area Stampa</h1>
           <p class="tx2 text-lg max-w-2xl leading-relaxed">
             Tutto ciò che serve per scrivere un articolo su Un Viaggio da Sclero APS: dati, numeri,
@@ -217,7 +217,7 @@ const faqs = [
                   :aria-controls="'tab-' + item.id"
                   @click="selezionaSezione(item.id)"
                   class="w-full text-left px-3.5 py-2.5 rounded-lg transition-colors whitespace-nowrap lg:whitespace-normal text-sm min-h-[44px]"
-                  :class="activeSection === item.id ? 'bg-accent/10 text-accent font-semibold' : 'tx2 hover:bg-muted'"
+                  :class="activeSection === item.id ? 'bg-accent/5 text-accent font-semibold' : 'tx2 hover:bg-muted'"
                 >{{ item.label }}</button>
               </li>
             </ul>
@@ -269,7 +269,7 @@ const faqs = [
               <h2 class="text-2xl font-bold tx mb-4">Storia e tappe principali</h2>
               <ol class="card-solid divide-y edge">
                 <li v-for="t in tappe" :key="t.anno" class="grid sm:grid-cols-[100px_1fr] gap-1 sm:gap-4 p-4 sm:p-5">
-                  <span class="font-bold font-display text-2xl" style="color:#F05022">{{ t.anno }}</span>
+                  <span class="font-bold font-display text-2xl" style="color:var(--accent-tx)">{{ t.anno }}</span>
                   <span class="tx2 text-sm leading-relaxed self-center">{{ t.fatto }}</span>
                 </li>
               </ol>
@@ -292,7 +292,7 @@ const faqs = [
               <h2 class="text-2xl font-bold tx mb-4">I numeri</h2>
               <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div v-for="n in numeri" :key="n.label" class="card-solid p-5">
-                  <p class="text-3xl font-bold font-display mb-1" style="color:#F05022">{{ n.value }}</p>
+                  <p class="text-3xl font-bold font-display mb-1" style="color:var(--accent-tx)">{{ n.value }}</p>
                   <p class="tx text-sm font-semibold leading-snug mb-1">{{ n.label }}</p>
                   <p class="tx3 text-xs">{{ n.anno }}</p>
                 </div>
@@ -306,7 +306,7 @@ const faqs = [
                 <img :src="p.foto" :alt="p.nome" class="w-28 h-28 rounded-xl object-cover shrink-0" />
                 <div>
                   <h3 class="tx font-bold text-lg">{{ p.nome }}</h3>
-                  <p class="text-sm font-semibold mb-3" style="color:#F05022">{{ p.ruolo }}</p>
+                  <p class="text-sm font-semibold mb-3" style="color:var(--accent-tx)">{{ p.ruolo }}</p>
                   <p class="tx2 text-sm leading-relaxed mb-3">{{ p.bio }}</p>
                   <p class="tx3 text-xs leading-relaxed">{{ p.disponibilita }}</p>
                 </div>

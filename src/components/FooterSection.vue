@@ -30,12 +30,12 @@ const { riapriBanner } = useCookieConsent()
               { label: 'Media', to: '/media' },
               { label: 'Contatti', to: '/contatti' },
             ]" :key="link.label">
-              <router-link :to="link.to" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">{{ link.label }}</router-link>
+              <router-link :to="link.to" class="text-stone-400 hover:text-[#F05022] text-sm transition-colors duration-200">{{ link.label }}</router-link>
             </li>
             <!-- Pagine statiche, fuori dalla SPA -->
-            <li><a href="/patrocini.html" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">Patrocini</a></li>
-            <li><a href="/partner.html" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">Partner</a></li>
-            <li><a href="/ringraziamenti.html" class="text-stone-400 hover:text-accent text-sm transition-colors duration-200">Ringraziamenti</a></li>
+            <li><a href="/patrocini.html" class="text-stone-400 hover:text-[#F05022] text-sm transition-colors duration-200">Patrocini</a></li>
+            <li><a href="/partner.html" class="text-stone-400 hover:text-[#F05022] text-sm transition-colors duration-200">Partner</a></li>
+            <li><a href="/ringraziamenti.html" class="text-stone-400 hover:text-[#F05022] text-sm transition-colors duration-200">Ringraziamenti</a></li>
           </ul>
         </div>
 
@@ -43,10 +43,10 @@ const { riapriBanner } = useCookieConsent()
         <div>
           <p class="text-white font-semibold text-sm mb-5">Assistenza</p>
           <ul class="space-y-2.5 text-stone-400 text-sm mb-6">
-            <li><a href="mailto:info@unviaggiodascleroaps.org" class="hover:text-accent transition-colors duration-200">info@unviaggiodascleroaps.org</a></li>
-            <li><a href="https://wa.me/393793668397" target="_blank" rel="noopener" class="hover:text-accent transition-colors duration-200">+39 379 366 8397</a></li>
+            <li><a href="mailto:info@unviaggiodascleroaps.org" class="hover:text-[#F05022] transition-colors duration-200">info@unviaggiodascleroaps.org</a></li>
+            <li><a href="https://wa.me/393793668397" target="_blank" rel="noopener" class="hover:text-[#F05022] transition-colors duration-200">+39 379 366 8397</a></li>
             <li class="pt-3 border-t border-stone-700">
-              <span class="text-stone-500 text-xs">CF/PI</span>
+              <span class="text-stone-400 text-xs">CF/PI</span>
               <p class="text-stone-300 font-semibold">05613580264</p>
             </li>
           </ul>
@@ -83,14 +83,14 @@ const { riapriBanner } = useCookieConsent()
       </div>
 
       <div class="border-t border-stone-800 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-        <p class="text-stone-500 text-sm">© 2026 Un Viaggio da Sclero APS. All rights reserved.</p>
+        <p class="text-stone-400 text-sm">© 2026 Un Viaggio da Sclero APS. All rights reserved.</p>
         <div class="flex flex-wrap gap-6 items-center justify-center">
           <a href="https://onecdn.io/media/termini-di-utilizzo-aps-un-viaggio-da-sclero-19c08123-ad77-425c-8c64-a08cc1d09989.pdf"
-            target="_blank" class="text-stone-500 hover:text-accent text-xs transition-colors duration-200">Termini di utilizzo</a>
+            target="_blank" class="text-stone-400 hover:text-[#F05022] text-xs transition-colors duration-200">Termini di utilizzo</a>
           <a href="https://onecdn.io/media/privacy-policy-aps-un-viaggio-da-sclero-fe32abfa-d624-4e79-b1c6-53e7164f50f4.pdf"
-            target="_blank" class="text-stone-500 hover:text-accent text-xs transition-colors duration-200">Privacy Policy</a>
-          <router-link to="/cookie-policy" class="text-stone-500 hover:text-accent text-xs transition-colors duration-200">Cookie Policy</router-link>
-          <button @click="riapriBanner" class="text-stone-500 hover:text-accent text-xs transition-colors duration-200">Gestisci cookie</button>
+            target="_blank" class="text-stone-400 hover:text-[#F05022] text-xs transition-colors duration-200">Privacy Policy</a>
+          <router-link to="/cookie-policy" class="text-stone-400 hover:text-[#F05022] text-xs transition-colors duration-200">Cookie Policy</router-link>
+          <button @click="riapriBanner" class="text-stone-400 hover:text-[#F05022] text-xs transition-colors duration-200">Gestisci cookie</button>
         </div>
       </div>
     </div>

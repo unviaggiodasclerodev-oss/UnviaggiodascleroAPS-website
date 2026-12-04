@@ -19,7 +19,7 @@ const props = defineProps<{
   /** true mentre Michele sta camminando: l'omino sulla mappa muove le gambe */
   inMovimento?: boolean
 }>()
-const emit = defineEmits<{ apriMedia: [gruppo: ViaggioMedia[], indice: number]; tappa: [id: number] }>()
+const emit = defineEmits<{ apriMedia: [gruppo: ViaggioMedia[], indice: number]; tappa: [id: number]; vista: [] }>()
 
 const ACCENT = '#F05022'
 const el = ref<HTMLDivElement | null>(null)
@@ -330,12 +330,25 @@ function inquadraPunti(coords: [number, number][], extra: { top?: number; bottom
 }
 /** Evidenzia il tratto di una tappa (null = nessuno) e lo inquadra */
 let trattoEvidenziato: [number, number][] = []
-function evidenziaTratto(coords: [number, number][] | null, extra: { top?: number; bottom?: number; left?: number } = {}) {
+function evidenziaTratto(coords: [number, number][] | null, inquadra = true) {
   trattoEvidenziato = coords ?? []
   ;(map?.getSource('tratto') as GeoJSONSource | undefined)?.setData(lineaGeo(trattoEvidenziato))
-  if (coords && coords.length > 1) inquadraPunti(coords, extra)
+  if (inquadra && coords && coords.length > 1) inquadraPunti(coords)
 }
-defineExpose({ vaiA, inquadraTutto, seguiMichele, inquadraPunti, evidenziaTratto })
+/** Posizione sullo schermo (px dentro la mappa) di un punto */
+function proietta(lng: number, lat: number) {
+  if (!map) return null
+  const p = map.project([lng, lat])
+  return { x: p.x, y: p.y, w: el.value?.clientWidth ?? 0, h: el.value?.clientHeight ?? 0 }
+}
+/** Sposta la mappa di qualche pixel (per far stare una scheda accanto a un punto) */
+function spostaDi(dx: number, dy: number) {
+  if (!map || (!dx && !dy)) return
+  vistaScelta = true
+  seguendo.value = false
+  map.panBy([dx, dy], { duration: 450 })
+}
+defineExpose({ vaiA, inquadraTutto, seguiMichele, inquadraPunti, evidenziaTratto, proietta, spostaDi })
 
 let smontato = false
 onMounted(async () => {
@@ -360,6 +373,7 @@ onMounted(async () => {
     keyboard: desktop,
   })
   map.touchZoomRotate.disableRotation()
+  if (import.meta.env.DEV) (window as unknown as { __mappa: MLMap }).__mappa = map // per i test locali
   // Omino proporzionato alla mappa: piccolo sull'Italia intera, a grandezza piena da vicino
   const scalaOmino = () => {
     const z = map!.getZoom()
@@ -369,6 +383,7 @@ onMounted(async () => {
   scalaOmino()
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.on('dragstart', () => { seguendo.value = false; vistaScelta = true })
+  map.on('move', () => emit('vista'))
   map.on('zoomstart', e => { if ((e as { originalEvent?: unknown }).originalEvent) vistaScelta = true })
   // La mappa si ridimensiona da sola solo col resize della finestra: qui seguiamo il contenitore
   // (cambia quando si chiude la fascia "Sostieni" o ruota il telefono).
@@ -460,7 +475,7 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 .icona:hover { background: #f2f2f2; }
 .icona svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icona svg .pieno { fill: currentColor; stroke: none; }
-.icona.attiva, .icona.attiva:hover { background: #F05022; color: #fff; }
+.icona.attiva, .icona.attiva:hover { background: var(--accent-bg); color: #fff; }
 .icona:disabled { opacity: .45; cursor: default; }
 /* Telefono: un dito sulla mappa fa scorrere la pagina. Invece del riquadro scuro di MapLibre,
    un piccolo avviso in basso "Usa due dita per spostare la mappa". */
@@ -542,7 +557,7 @@ watch(pronta, ok => { if (ok) { aggiornaMichele(); aggiornaMedia() } })
 }
 :deep(.media-marker .count) {
   position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: 999px; background: #F05022; color: #fff; font-size: 11px; font-weight: 700;
+  border-radius: 999px; background: var(--accent-bg); color: #fff; font-size: 11px; font-weight: 700;
   display: flex; align-items: center; justify-content: center; border: 2px solid #fff;
 }
 :deep(.maplibregl-ctrl-attrib) { font-size: 10px; }

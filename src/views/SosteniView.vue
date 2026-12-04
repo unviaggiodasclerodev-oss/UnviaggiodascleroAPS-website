@@ -39,7 +39,7 @@ useScrollReveal()
               <div class="absolute inset-0" style="background:rgba(10,10,10,0.72)"></div>
               <div class="relative z-10 p-8 flex flex-col h-full min-h-[340px]">
                 <div class="flex items-center gap-3 mb-4">
-                  <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:#F05022">01</span>
+                  <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:var(--accent-bg)">01</span>
                   <p class="text-accent text-xs font-semibold tracking-widest uppercase">Crowdfunding</p>
                 </div>
                 <h2 class="text-2xl font-bold text-white mb-3">Partecipa al Crowdfunding Attivo</h2>
@@ -59,7 +59,7 @@ useScrollReveal()
             <!-- Opzione 2: Bonifico -->
             <div class="card-solid p-8 rounded-2xl reveal flex flex-col min-h-[340px]" style="transition-delay:80ms">
               <div class="flex items-center gap-3 mb-4">
-                <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:#F05022">02</span>
+                <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:var(--accent-bg)">02</span>
                 <p class="text-accent text-xs font-semibold tracking-widest uppercase">Bonifico Bancario</p>
               </div>
               <h2 class="text-2xl font-bold tx mb-3">Sostienici con un Bonifico</h2>
@@ -90,7 +90,7 @@ useScrollReveal()
             <!-- Opzione 3: 5x1000 -->
             <div class="card-solid p-8 rounded-2xl reveal flex flex-col min-h-[340px]" style="transition-delay:160ms">
               <div class="flex items-center gap-3 mb-4">
-                <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:#F05022">03</span>
+                <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:var(--accent-bg)">03</span>
                 <p class="text-accent text-xs font-semibold tracking-widest uppercase">5x1000</p>
               </div>
               <h2 class="text-2xl font-bold tx mb-3">Dona il tuo 5x1000</h2>
@@ -112,7 +112,7 @@ useScrollReveal()
               <div class="absolute inset-0" style="background:rgba(10,10,10,0.75)"></div>
               <div class="relative z-10 p-8 flex flex-col h-full min-h-[340px]">
                 <div class="flex items-center gap-3 mb-4">
-                  <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:#F05022">04</span>
+                  <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:var(--accent-bg)">04</span>
                   <p class="text-accent text-xs font-semibold tracking-widest uppercase">CSR</p>
                 </div>
                 <h2 class="text-2xl font-bold text-white mb-3">Diventa Partner Aziendale</h2>

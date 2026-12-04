@@ -105,7 +105,7 @@ const tappe = [
             :style="{ transitionDelay: i * 80 + 'ms' }">
             <div class="flex items-center gap-3 mb-3">
               <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold text-white"
-                style="background:#F05022">{{ String(i + 1).padStart(2, '0') }}</span>
+                style="background:var(--accent-bg)">{{ String(i + 1).padStart(2, '0') }}</span>
               <h3 class="tx font-bold uppercase tracking-wide text-sm">{{ item.title }}</h3>
             </div>
             <p class="tx2 text-sm leading-relaxed pl-11">{{ item.desc }}</p>
@@ -187,13 +187,13 @@ const tappe = [
             <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"></div>
             <span class="absolute bottom-3 left-4 text-white font-bold text-base tracking-wide font-display uppercase drop-shadow-md">{{ tappa.luogo }}</span>
             <span class="absolute top-3 right-3 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm"
-              style="background:#F05022">
+              style="background:var(--accent-bg)">
               {{ String(i + 1).padStart(2, '0') }}
             </span>
           </div>
           <!-- Content -->
           <div class="p-5">
-            <p class="font-medium text-xs mb-1.5 tracking-wide" style="color:#F05022">{{ tappa.data }}</p>
+            <p class="font-medium text-xs mb-1.5 tracking-wide" style="color:var(--accent-tx)">{{ tappa.data }}</p>
             <p class="tx2 text-sm leading-snug">{{ tappa.desc }}</p>
           </div>
         </div>
