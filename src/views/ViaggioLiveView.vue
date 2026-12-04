@@ -378,7 +378,7 @@ onMounted(() => window.addEventListener('resize', seguiScheda))
 onUnmounted(() => { window.removeEventListener('resize', seguiScheda); cancelAnimationFrame(rafScheda) })
 
 function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = false, freccia = false) {
-  const chiudi = tappaScelta.value === t.id && !daMappa
+  const chiudi = tappaScelta.value === t.id && !daMappa && origineTappa.value === 'lista'
   if (chiudi) { chiudiTappa(); return }
   tappaScelta.value = t.id
   origineTappa.value = daMappa ? 'mappa' : 'lista'
@@ -386,7 +386,8 @@ function scegliTappa(t: { id: number; lng: number; lat: number }, daMappa = fals
   giornoScelto.value = null
   caricaInfoTappe()
   // Dalla mappa la vista non salta: si evidenzia il tratto e la scheda si apre accanto al pallino.
-  // Dall'elenco la pagina resta ferma: il pannello si apre lì sotto e la mappa (più su) inquadra il tratto.
+  // Dall'elenco la pagina resta ferma e la mappa (più su) inquadra il tratto. In entrambi i casi
+  // si apre anche il pannello completo sotto l'elenco (senza scorrere la pagina).
   mappa.value?.evidenziaTratto(trattoTappa(t.id), !daMappa)
   if (daMappa) {
     schedaPos.value = null
@@ -639,7 +640,7 @@ function chiudiTappa() {
           </button>
         </li>
       </ol>
-      <div v-if="tappaDettaglio && origineTappa === 'lista'" id="dettaglio-tappa" class="section-pad">
+      <div v-if="tappaDettaglio" id="dettaglio-tappa" class="section-pad">
         <article class="tappa-dettaglio" :key="tappaDettaglio.t.id">
           <figure v-if="tappaDettaglio.immagine" class="td-foto-testa">
             <img :src="tappaDettaglio.immagine.src" :alt="`${tappaDettaglio.t.nome}`" loading="lazy" />
