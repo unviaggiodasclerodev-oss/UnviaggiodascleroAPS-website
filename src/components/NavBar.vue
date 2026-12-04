@@ -205,9 +205,16 @@ function navigateTo(path) {
   object-fit: contain;
 }
 @media (max-width: 640px) {
-  .patrocini-strip-label { display: none; }
-  .patrocini-strip img { height: min(calc(var(--patrocini-h) - 0.7rem), 9.4vw); }
-  .patrocini-strip-inner { gap: clamp(0.4rem, 2.5vw, 0.75rem); padding: 0 clamp(0.4rem, 2.5vw, 0.75rem); }
+  /* Mobile: la dicitura diventa una riga minuscola centrata sopra i loghi */
+  .patrocini-strip { position: relative; }
+  .patrocini-strip-label {
+    position: absolute; top: 0.22rem; left: 0; right: 0; text-align: center;
+    font-size: 0.5rem; letter-spacing: 0.2em; line-height: 1; color: #A8A29E;
+  }
+  .patrocini-strip img { height: min(calc(var(--patrocini-h) - 1.3rem), 9.4vw); }
+  .patrocini-strip-inner {
+    gap: clamp(0.4rem, 2.5vw, 0.75rem); padding: 0.8rem clamp(0.4rem, 2.5vw, 0.75rem) 0.2rem;
+  }
 }
 .slide-enter-active, .slide-leave-active { transition: all 0.3s ease; }
 .slide-enter-from, .slide-leave-to { opacity: 0; transform: translateY(-10px); }

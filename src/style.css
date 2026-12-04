@@ -31,7 +31,7 @@ html.dark {
   --c-ovl:  rgba(0,0,0,.55);
 }
 
-@media (max-width: 640px) { :root { --patrocini-h: 2.75rem; } }
+@media (max-width: 640px) { :root { --patrocini-h: 3.25rem; } }
 
 @layer base {
   html { scroll-behavior: smooth; scroll-padding-top: var(--patrocini-h); -webkit-font-smoothing: antialiased; }
